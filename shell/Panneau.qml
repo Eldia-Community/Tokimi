@@ -123,6 +123,12 @@ Rectangle {
                         Titre { anchors.verticalCenter: parent.verticalCenter; text: p.w ? Tokimy.nomDe(p.w) : "" }
                         Btn { anchors.right: parent.right; icone: "delete"; texte: Tokimy.tr("Supprimer", "Delete"); onClic: Tokimy.supprimer(p.w.id) }
                     }
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+                        Btn { icone: "undo"; enabled: p.w !== null && Tokimy.change(p.w.id); texte: Tokimy.tr("Comme avant", "Undo changes"); onClic: Tokimy.commeAvant(p.w.id) }
+                        Btn { icone: "restart_alt"; enabled: p.w !== null && !Tokimy.estParDefaut(p.w.id); texte: Tokimy.tr("Réglages de départ", "Default settings"); onClic: Tokimy.remettreDefaut(p.w.id) }
+                    }
                     Zone {
                         readonly property bool utile: p.w?.type === "texte" || p.w?.type === "verre-texte"
                         readonly property string voulu: utile ? p.w.contenu : ""

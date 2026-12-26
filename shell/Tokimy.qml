@@ -286,6 +286,33 @@ Singleton {
     function regler(id: string, valeurs: var): void {
         appliquer(widgets.map(w => w.id === id ? Object.assign({}, w, valeurs) : w), id + Object.keys(valeurs).join());
     }
+    // Revenir en arrière pour un seul widget : tel qu'il est sur le bureau, ou aux réglages de départ
+    function dejaApplique(id: string): var { return appliques.find(w => w.id === id) ?? null; }
+    function change(id: string): bool {
+        const avant = dejaApplique(id);
+        return avant !== null && JSON.stringify(avant) !== JSON.stringify(widget(id));
+    }
+    function commeAvant(id: string): void {
+        const avant = dejaApplique(id);
+        if (avant)
+            appliquer(widgets.map(w => w.id === id ? avant : w), "");
+    }
+    // Ne touche ni au contenu (texte, style…), ni à la place, sauf pour le visualiseur, qui a la sienne en bas
+    function parDefaut(w: var): var {
+        const d = { taille: 1, opacite: 1, police: "", ombre: true, matiere: "clair",
+            couleur: w.type === "visualiseur" || modele(w.type)?.verre ? "auto" : "shell1" };
+        return w.type !== "visualiseur" ? d
+            : Object.assign(d, { x: 0.5, y: 1, ancre: "bas", profondeur: false, sensibilite: 1, vitesse: 1, largeur: 1 });
+    }
+    function estParDefaut(id: string): bool {
+        const w = widget(id), d = w ? parDefaut(w) : {};
+        return Object.keys(d).every(k => w[k] === d[k]);
+    }
+    function remettreDefaut(id: string): void {
+        const w = widget(id);
+        if (w)
+            appliquer(widgets.map(x => x.id === id ? Object.assign({}, x, parDefaut(x)) : x), "");
+    }
     property bool autresCaches: false // l'éditeur a dû dessiner son fond : les widgets des autres programmes sont dessous
     function ajouter(type: string, contenu: string): void {
         // un seul visualiseur : le deuxième se poserait exactement sur le premier
