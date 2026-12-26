@@ -256,17 +256,21 @@ case "${1:-aide}" in
         [[ $# -ge 2 ]] || { aide; exit 2; }
         nom="$2"
         agir preparer "$nom"
-        if tourne; then qs -p "$ici/shell" kill >/dev/null; fi
+        revenir=
+        if tourne; then revenir=1; qs -p "$ici/shell" kill >/dev/null; fi
         restaurer
         nouveau=
         if [[ $reponse == *'"change": true'* ]]; then
             nouveau=1
             arreter_config "$nom" || true
         fi
-        lancer_config "$nom" || echec "Impossible de lancer « $nom »."
+        lancer_config "$nom" || { if [[ -n $revenir ]]; then demarrer; fi; echec "Impossible de lancer « $nom »."; }
         fond="$(timeout 1 bash "$ici/scripts/fond.sh" | head -1 || true)"
         for _ in {1..40}; do
-            [[ "$(qs -c "$nom" ipc call tokimy_retouche editer "$fond" 2>/dev/null)" == ok ]] && exit 0
+            if [[ "$(qs -c "$nom" ipc call tokimy_retouche editer "$fond" 2>/dev/null)" == ok ]]; then
+                if [[ -n $revenir ]]; then setsid -f "$ici/tokimy" _apres_retouche "$nom" </dev/null >/dev/null 2>&1; fi
+                exit 0
+            fi
             sleep 0.15
         done
         # rien à modifier : on remet le fichier comme il était
@@ -275,6 +279,7 @@ case "${1:-aide}" in
             arreter_config "$nom" || true
             lancer_config "$nom" || true
         fi
+        if [[ -n $revenir ]]; then demarrer; fi
         echec "Tokimy n'a trouvé aucun bloc modifiable dans « $nom »." ;;
     origine)
         [[ $# -ge 2 ]] || { aide; exit 2; }
@@ -298,8 +303,10 @@ case "${1:-aide}" in
         else
             lancer_config "$2"
         fi ;;
-    # Fermer l'éditeur ferme Tokimy s'il masque d'autres widgets, sauf le HUD de Caelestia : Tokimy le remplace
-    _fin_edition) if grep -qvxF caelestia-hud "$liste" 2>/dev/null; then exec "$ici/tokimy" _stop; fi ;;
+    # Tokimy s'est fermé le temps de modifier un autre widget : il revient quand c'est fini
+    _apres_retouche)
+        while [[ "$(timeout 3 qs -c "$2" ipc call tokimy_retouche etat 2>/dev/null)" == *'"edition":true'* ]]; do sleep 1; done
+        demarrer ;;
     _gardien)
         tail --pid="$2" -f /dev/null
         sleep 1

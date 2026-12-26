@@ -16,7 +16,8 @@ Singleton {
     // Dans l'éditeur sans musique : une forme fixe, pour voir ce qu'on place
     readonly property var exemple: Array.from({ length: nombre }, (_, i) =>
         (0.3 + 0.7 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21 + 0.4))) * (1 - 0.55 * i / nombre))
-    readonly property var valeurs: Tokimy.edition && !proc.running ? exemple : niveaux
+    readonly property bool fixe: Tokimy.edition && !proc.running
+    readonly property var valeurs: fixe ? exemple : niveaux
 
     function suivre(): void {
         relance.stop();

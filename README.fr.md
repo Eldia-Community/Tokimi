@@ -74,7 +74,7 @@ Ensuite, ouvrez **Tokimy** depuis le menu des applications. Clic droit : affiche
 | **Météo** | Maintenant et les 3 prochains jours | [Open-Meteo](https://open-meteo.com), [MET Norway](https://api.met.no) en secours. Sans clé d'API |
 | **Système** | Processeur, mémoire, disque, température | Votre ordinateur |
 | **Musique** | Ce qui joue, avec la progression et, si vous les activez, les paroles qui suivent la chanson | Tout lecteur MPRIS. Paroles de [LRCLIB](https://lrclib.net), sans compte ; le titre, l'artiste, l'album et la durée y sont envoyés. Ou les vôtres : `Artiste - Titre.lrc` dans `~/.local/share/tokimy/paroles` |
-| **Visualiseur** | La musique monte du bas de l'écran, aux couleurs du fond, en dix styles : *Montagnes* translucides, *Aurore* boréale, voile de *Soie*, *Lucioles*, *Soleil* levant, *Reliefs*, et quatre plus simples en traits très fins : *Fil*, *Traits*, *Perles* et *Écho*. Il redescend quand rien ne joue | [cava](https://github.com/karlstav/cava), qui écoute la sortie du son, jamais le micro. Il ne tourne que quand un lecteur joue |
+| **Visualiseur** | La musique monte du bas de l'écran, aux couleurs du fond, en dix styles : *Montagnes* translucides, *Aurore* boréale, voile de *Soie*, *Lucioles*, *Soleil* levant, *Reliefs*, et quatre plus simples en traits très fins : *Fil*, *Traits*, *Perles* et *Écho*. Il redescend quand rien ne joue. Largeur, sensibilité et vitesse se règlent | [cava](https://github.com/karlstav/cava), qui écoute la sortie du son, jamais le micro. Il ne tourne que quand un lecteur joue |
 | **Agenda** | Les événements de la semaine par jour, avec « dans 25 min » pour le prochain | Adresses iCal (« adresse secrète au format iCal » de Google Agenda, Nextcloud, Proton, Outlook, `webcal://`), fichiers `.ics`, ou [khal](https://github.com/pimutils/khal) |
 | **GitHub** | Vos contributions des 26 dernières semaines dans la couleur du widget, avec total, série et record | La page publique de votre profil. Sans jeton |
 | **Sorties anime** | Les prochains épisodes avec le temps restant, à votre heure | [AniList](https://anilist.co) |
@@ -149,8 +149,9 @@ tokimy masquer --aucun                      # ne plus rien masquer
 | Ctrl + P | aperçu sans l'éditeur |
 | Ctrl + S | garder en brouillon |
 | Ctrl + Z | annuler |
-| Échap | fermer l'éditeur |
-| Ctrl + Q | quitter Tokimy |
+| Échap ou Ctrl + Q | fermer l'éditeur |
+
+Fermer l'éditeur n'enlève jamais vos widgets. Pour tout masquer : clic droit sur Tokimy dans le menu des applications, ou `tokimy stop`.
 
 Tout ce que vous faites dans l'éditeur est un **brouillon**. **Appliquer** le met sur le bureau. Si vous fermez sans appliquer, Tokimy demande quoi faire. L'onglet *Brouillons* garde autant de bureaux que vous voulez, en miniature, à modifier, renommer, copier ou appliquer. Un brouillon garde les widgets, mais pas les réglages (ville, agenda…).
 

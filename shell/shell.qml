@@ -63,7 +63,7 @@ ShellRoot {
                 Shortcut { sequence: "Escape"; enabled: win.edition; onActivated: { if (Tokimy.question) Tokimy.suite = null; else if (win.apercu) Tokimy.apercu = false; else Tokimy.basculerEdition(); } }
                 Shortcut { sequence: "Ctrl+P"; enabled: win.edition && !Tokimy.question; onActivated: Tokimy.apercu = !Tokimy.apercu }
                 Shortcut { sequence: "Ctrl+S"; enabled: win.reglage && !Tokimy.question; onActivated: Tokimy.garderBrouillon() }
-                Shortcut { sequence: "Ctrl+Q"; enabled: win.edition; onActivated: Tokimy.quitter() }
+                Shortcut { sequence: "Ctrl+Q"; enabled: win.edition; onActivated: if (!Tokimy.question) Tokimy.basculerEdition() }
 
                 // Un champ qui disparaît (onglet, sélection, éditeur fermé) emporte le focus : on le reprend
                 readonly property Item cibleClavier: Window.activeFocusItem

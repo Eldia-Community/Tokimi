@@ -84,6 +84,9 @@ Item {
             lier("place", () => Qt.rect(hote.x, hote.y, hote.parent?.width ?? 0, hote.parent?.height ?? 0));
             lier("choix", () => hote.cfg.couleur);
             lier("largeurEcran", () => hote.parent?.width ?? 0);
+            lier("sensibilite", () => hote.cfg.sensibilite ?? 1);
+            lier("vitesse", () => hote.cfg.vitesse ?? 1);
+            lier("largeur", () => hote.cfg.largeur ?? 1);
             lier("matiere", () => hote.cfg.matiere ?? "clair");
             if (hote.cfg.type !== "perso")
                 lier("contenu", () => hote.cfg.contenu);

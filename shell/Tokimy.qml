@@ -157,7 +157,7 @@ Singleton {
         return (Array.isArray(l) ? l : []).filter(w => w && modele(w.type)).map((w, i) => {
             let id = typeof w.id === "string" && w.id && !vus[w.id] ? w.id : `n${Date.now()}-${i}`;
             vus[id] = true;
-            return {
+            return Object.assign({
                 id: id, type: w.type,
                 x: borne(w.x, 0, 1, 0.5), y: borne(w.y, 0, 1, 0.5),
                 taille: borne(w.taille, 0.3, 4, 1), opacite: borne(w.opacite, 0.1, 1, 1),
@@ -167,7 +167,9 @@ Singleton {
                 ancre: /^(centre|haut|bas|gauche|droite|(haut|bas)-(gauche|droite))$/.test(w.ancre) ? w.ancre : "centre",
                 matiere: /^(clair|givre|sombre|teinte)$/.test(w.matiere) ? w.matiere : "clair", // cartes en verre
                 contenu: contenuValide(w), intervalle: Math.round(borne(w.intervalle, 1, 86400, 30))
-            };
+            }, w.type !== "visualiseur" ? {} : { // mêmes bornes dans scripts/theme.py
+                sensibilite: borne(w.sensibilite, 0.3, 3, 1), vitesse: borne(w.vitesse, 0.3, 3, 1), largeur: borne(w.largeur, 0.2, 1, 1)
+            });
         });
     }
 
@@ -284,6 +286,33 @@ Singleton {
     function regler(id: string, valeurs: var): void {
         appliquer(widgets.map(w => w.id === id ? Object.assign({}, w, valeurs) : w), id + Object.keys(valeurs).join());
     }
+    // Revenir en arrière pour un seul widget : tel qu'il est sur le bureau, ou aux réglages de départ
+    function dejaApplique(id: string): var { return appliques.find(w => w.id === id) ?? null; }
+    function change(id: string): bool {
+        const avant = dejaApplique(id);
+        return avant !== null && JSON.stringify(avant) !== JSON.stringify(widget(id));
+    }
+    function commeAvant(id: string): void {
+        const avant = dejaApplique(id);
+        if (avant)
+            appliquer(widgets.map(w => w.id === id ? avant : w), "");
+    }
+    // Ne touche ni au contenu (texte, style…), ni à la place, sauf pour le visualiseur, qui a la sienne en bas
+    function parDefaut(w: var): var {
+        const d = { taille: 1, opacite: 1, police: "", ombre: true, matiere: "clair",
+            couleur: w.type === "visualiseur" || modele(w.type)?.verre ? "auto" : "shell1" };
+        return w.type !== "visualiseur" ? d
+            : Object.assign(d, { x: 0.5, y: 1, ancre: "bas", profondeur: false, sensibilite: 1, vitesse: 1, largeur: 1 });
+    }
+    function estParDefaut(id: string): bool {
+        const w = widget(id), d = w ? parDefaut(w) : {};
+        return Object.keys(d).every(k => w[k] === d[k]);
+    }
+    function remettreDefaut(id: string): void {
+        const w = widget(id);
+        if (w)
+            appliquer(widgets.map(x => x.id === id ? Object.assign({}, x, parDefaut(x)) : x), "");
+    }
     property bool autresCaches: false // l'éditeur a dû dessiner son fond : les widgets des autres programmes sont dessous
     function ajouter(type: string, contenu: string): void {
         // un seul visualiseur : le deuxième se poserait exactement sur le premier
@@ -332,8 +361,8 @@ Singleton {
 
     function basculerEdition(): void {
         if (edition) {
-            // ferme aussi Tokimy s'il masque d'autres widgets, pour les remettre
-            quitterEdition([commande, "_fin_edition"]);
+            // les widgets appliqués restent sur le bureau : seul l'utilisateur les enlève
+            quitterEdition([]);
         } else {
             ecranEdition = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
             if (!Quickshell.screens.some(s => s.name === ecranEdition))
@@ -396,7 +425,8 @@ Singleton {
         selection = "";
         historique = [];
         fichier.waitForJob();
-        Quickshell.execDetached(commandeSuivante);
+        if (commandeSuivante.length)
+            Quickshell.execDetached(commandeSuivante);
     }
 
     // ---------- Brouillons gardés ----------
@@ -629,7 +659,7 @@ Singleton {
                 r.message = v.erreur;
                 return;
             }
-            r.quitterEdition(["sh", "-c", 'xdg-open "$1"; exec "$0" _fin_edition', r.commande, v.url]);
+            r.quitterEdition(["xdg-open", v.url]);
         });
     }
 

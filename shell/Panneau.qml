@@ -123,6 +123,12 @@ Rectangle {
                         Titre { anchors.verticalCenter: parent.verticalCenter; text: p.w ? Tokimy.nomDe(p.w) : "" }
                         Btn { anchors.right: parent.right; icone: "delete"; texte: Tokimy.tr("Supprimer", "Delete"); onClic: Tokimy.supprimer(p.w.id) }
                     }
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+                        Btn { icone: "undo"; enabled: p.w !== null && Tokimy.change(p.w.id); texte: Tokimy.tr("Comme avant", "Undo changes"); onClic: Tokimy.commeAvant(p.w.id) }
+                        Btn { icone: "restart_alt"; enabled: p.w !== null && !Tokimy.estParDefaut(p.w.id); texte: Tokimy.tr("Réglages de départ", "Default settings"); onClic: Tokimy.remettreDefaut(p.w.id) }
+                    }
                     Zone {
                         readonly property bool utile: p.w?.type === "texte" || p.w?.type === "verre-texte"
                         readonly property string voulu: utile ? p.w.contenu : ""
@@ -313,9 +319,18 @@ Rectangle {
                         texte: Tokimy.tr("Trouver une bonne place", "Find a good spot")
                         onClic: p.placer()
                     }
-                    Bascule { width: parent.width; nom: Tokimy.tr("Ombre", "Shadow"); valeur: p.w?.ombre ?? true; onChange: v => p.regler({ ombre: v }) }
+                    Bascule { visible: p.w?.type !== "visualiseur"; width: parent.width; nom: Tokimy.tr("Ombre", "Shadow"); valeur: p.w?.ombre ?? true; onChange: v => p.regler({ ombre: v }) }
                     Curseur { width: parent.width; nom: Tokimy.tr("Taille", "Size"); bas: 0.3; haut: 4; valeur: p.w?.taille ?? 1; onChange: v => p.regler({ taille: v }) }
                     Curseur { width: parent.width; nom: Tokimy.tr("Opacité", "Opacity"); bas: 0.1; haut: 1; valeur: p.w?.opacite ?? 1; onChange: v => p.regler({ opacite: v }) }
+                    Column {
+                        visible: p.w?.type === "visualiseur"
+                        width: parent.width
+                        spacing: 14
+                        Curseur { width: parent.width; nom: Tokimy.tr("Largeur", "Width"); bas: 0.2; haut: 1; valeur: p.w?.largeur ?? 1; onChange: v => p.regler({ largeur: v }) }
+                        Curseur { width: parent.width; nom: Tokimy.tr("Sensibilité", "Sensitivity"); bas: 0.3; haut: 3; valeur: p.w?.sensibilite ?? 1; onChange: v => p.regler({ sensibilite: v }) }
+                        Curseur { width: parent.width; nom: Tokimy.tr("Vitesse", "Speed"); bas: 0.3; haut: 3; valeur: p.w?.vitesse ?? 1; onChange: v => p.regler({ vitesse: v }) }
+                        Note { visible: Audio.fixe; text: Tokimy.tr("Mettez de la musique pour voir l'effet de la vitesse.", "Play some music to see the effect of the speed.") }
+                    }
 
                     Titre { visible: p.verre; text: Tokimy.tr("Matière du verre", "Glass material") }
                     Flow {
@@ -386,9 +401,10 @@ Rectangle {
                         onTexteChanged: if (/^#[0-9a-fA-F]{6}$/.test(texte) && texte !== voulu) p.regler({ couleur: texte })
                     }
 
-                    Titre { text: Tokimy.tr("Police", "Font") }
-                    Champ { id: filtre; width: parent.width; indice: Tokimy.tr("Chercher une police", "Search fonts") }
+                    Titre { visible: p.w?.type !== "visualiseur"; text: Tokimy.tr("Police", "Font") }
+                    Champ { id: filtre; visible: p.w?.type !== "visualiseur"; width: parent.width; indice: Tokimy.tr("Chercher une police", "Search fonts") }
                     Rectangle {
+                        visible: p.w?.type !== "visualiseur"
                         width: parent.width
                         height: 190
                         radius: 10
@@ -662,7 +678,7 @@ Rectangle {
 
                 Titre { text: Tokimy.tr("Vos autres widgets", "Your other widgets") }
                 Note {
-                    text: Tokimy.existants.length ? Tokimy.tr("Modifier : déplacez, agrandissez ou masquez chaque bloc à la souris. Tokimy se ferme pendant ce temps.", "Edit: move, resize or hide each block with the mouse. Tokimy closes meanwhile.")
+                    text: Tokimy.existants.length ? Tokimy.tr("Modifier : déplacez, agrandissez ou masquez chaque bloc à la souris. Tokimy se ferme pendant ce temps, puis revient.", "Edit: move, resize or hide each block with the mouse. Tokimy closes meanwhile, then comes back.")
                         : Tokimy.tr("Aucun autre widget Quickshell trouvé sur le bureau.", "No other Quickshell widget found on the desktop.")
                 }
                 Repeater {
@@ -996,7 +1012,7 @@ Rectangle {
         Note {
             id: info
             anchors.bottom: parent.bottom
-            text: Tokimy.message || Tokimy.tr("Échap : fermer    Ctrl+Q : quitter Tokimy\nCtrl+P : aperçu    Ctrl+S : brouillon    Ctrl+Z : annuler    Flèches", "Esc: close    Ctrl+Q: quit Tokimy\nCtrl+P: preview    Ctrl+S: draft    Ctrl+Z: undo    Arrows")
+            text: Tokimy.message || Tokimy.tr("Échap : fermer l'éditeur\nCtrl+P : aperçu    Ctrl+S : brouillon    Ctrl+Z : annuler    Flèches", "Esc: close the editor\nCtrl+P: preview    Ctrl+S: draft    Ctrl+Z: undo    Arrows")
         }
     }
 }
