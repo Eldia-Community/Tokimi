@@ -66,6 +66,9 @@ Rectangle {
                 // cartes en verre : leur matière, et leur place sur ce fond en petit pour le flouter
                 lier("choix", () => l.modelData.couleur);
                 lier("largeurEcran", () => m.width);
+                lier("sensibilite", () => l.modelData.sensibilite ?? 1);
+                lier("vitesse", () => l.modelData.vitesse ?? 1);
+                lier("largeur", () => l.modelData.largeur ?? 1);
                 lier("matiere", () => l.modelData.matiere ?? "clair");
                 lier("place", () => Qt.rect(l.x, l.y, m.width, m.height));
             }

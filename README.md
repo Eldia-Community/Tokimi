@@ -76,7 +76,7 @@ From now on, open **Tokimy** from your app launcher. Right-click it to show or h
 | **Weather** | Now and the next 3 days | [Open-Meteo](https://open-meteo.com), [MET Norway](https://api.met.no) as a fallback. No API key |
 | **System** | CPU, memory, disk, temperature | Your computer |
 | **Music** | What's playing, with progress and, if you turn them on, lyrics that follow the song | Any MPRIS player. Lyrics from [LRCLIB](https://lrclib.net), no account; the title, artist, album and length are sent there. Or your own `Artist - Title.lrc` in `~/.local/share/tokimy/paroles` |
-| **Visualizer** | The music rises from the bottom of the screen, in the colors of your wallpaper, in ten styles: see-through *Mountains*, *Aurora*, *Silk* threads, *Fireflies*, *Sunrise*, *Ridges*, and four simpler ones in very thin strokes: *Thread*, *Lines*, *Beads* and *Echo*. It sinks back when nothing plays | [cava](https://github.com/karlstav/cava), listening to the sound output, never the microphone. It only runs while a player is playing |
+| **Visualizer** | The music rises from the bottom of the screen, in the colors of your wallpaper, in ten styles: see-through *Mountains*, *Aurora*, *Silk* threads, *Fireflies*, *Sunrise*, *Ridges*, and four simpler ones in very thin strokes: *Thread*, *Lines*, *Beads* and *Echo*. It sinks back when nothing plays. Width, sensitivity and speed are adjustable | [cava](https://github.com/karlstav/cava), listening to the sound output, never the microphone. It only runs while a player is playing |
 | **Calendar** | This week's events by day, with "in 25 min" for the next one | iCal links (Google Calendar's *secret address in iCal format*, Nextcloud, Proton, Outlook, `webcal://`), `.ics` files, or [khal](https://github.com/pimutils/khal) |
 | **GitHub** | Your last 26 weeks of contributions in the widget's color, with total, streak and best streak | Your public profile page. No token |
 | **Upcoming anime** | Next episodes with time left, in your time zone | [AniList](https://anilist.co) |
@@ -146,8 +146,9 @@ tokimy masquer --aucun                    # stop hiding anything
 | Ctrl + P | preview without the editor |
 | Ctrl + S | keep as a draft |
 | Ctrl + Z | undo |
-| Esc | close the editor |
-| Ctrl + Q | quit Tokimy |
+| Esc or Ctrl + Q | close the editor |
+
+Closing the editor never removes your widgets. To hide everything, right-click Tokimy in your app launcher, or run `tokimy stop`.
 
 Everything you do in the editor is a **draft**. *Apply* puts it on your desktop. If you close without applying, Tokimy asks what to do. The *Drafts* tab keeps as many desktops as you want, with thumbnails, ready to edit, rename, copy or apply.
 

@@ -16,6 +16,7 @@ layout(std140, binding = 0) uniform buf {
     float temps;    // avance avec la musique
     float montee;   // 0 : rangé sous l'écran ; 1 : sorti
     float basse;    // force des graves, 0 à 1
+    float bord;     // 1 : s'efface vers les côtés (moins large que l'écran)
     vec2 taille;    // en pixels
     vec4 c1;
     vec4 c2;
@@ -263,6 +264,7 @@ void main() {
            : style < 4.5 ? soleil(x, h) : style < 5.5 ? reliefs(x, h) : style < 6.5 ? fil(x, h)
            : style < 7.5 ? traits(x, h) : style < 8.5 ? perles(x, h) : echo(x, h);
     s *= smoothstep(0.0, 0.12, qt_TexCoord0.y);              // jamais coupé net en haut
+    s *= 1.0 - bord * smoothstep(0.6, 1.0, abs(x));
     s *= 1.0 + (hasard(gl_FragCoord.xy * 0.01) - 0.5) * 0.03; // un grain invisible : pas de paliers dans les dégradés
     fragColor = s * qt_Opacity;
 }

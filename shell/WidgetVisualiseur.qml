@@ -12,6 +12,11 @@ Item {
     property string contenu: "soie"
     property string choix: "auto"  // couleur choisie dans l'éditeur
     property real largeurEcran: 0  // donnée par Hote.qml et Miniature.qml
+    property real sensibilite: 1   // plus haut : les notes douces montent aussi
+    property real vitesse: 1       // plus bas : mouvements plus lents et plus doux
+    property real largeur: 1       // part de la largeur de l'écran
+    // moins large que l'écran, il s'efface vers ses côtés au lieu d'être coupé net
+    readonly property real bord: Math.min(1, (1 - largeur) * 10)
     property bool ombreLignes: true // pas d'ombre ajoutée par Hote.qml
     readonly property int n: Audio.nombre
     readonly property bool clair: teinte.hslLightness > 0.5
@@ -36,7 +41,7 @@ Item {
     }
     readonly property int numero: Math.max(0, Tokimy.stylesVisualiseur.findIndex(s => s.id === contenu))
 
-    width: largeurEcran || 1920 * u
+    width: (largeurEcran || 1920 * u) * largeur
     height: (numero > 5 ? 680 : 460) * u // les traits fins montent plus haut
 
     // Surgit du bas quand la musique commence, y redescend quand elle s'arrête
@@ -46,7 +51,7 @@ Item {
 
     property var suivi: [Array(n).fill(0), Array(n).fill(0), Array(n).fill(0)]
     readonly property var v: Audio.valeurs
-    onVChanged: if (visible) avancer()
+    onVChanged: if (visible || Audio.fixe) avancer() // la forme fixe n'arrive qu'une fois, avant même qu'il soit visible
     Component.onCompleted: avancer()
     // La note la plus forte du passage : les pics gardent leur hauteur même quand la chanson est douce.
     // Elle baisse lentement et jamais sous 0,35, pour qu'un silence reste plat.
@@ -54,11 +59,18 @@ Item {
     property real temps: 0
     property real basse: 0
     function avancer(): void {
-        temps += 1 / 60;
-        basse += (Math.max(...v.slice(3, 10)) / fort - basse) * 0.25;
+        const pas = a => 1 - Math.pow(1 - a, vitesse);
+        temps += vitesse / 60;
+        basse += (Math.max(...v.slice(3, 10)) / fort - basse) * pas(0.25);
         fort = Math.max(0.35, fort * 0.996, ...v.slice(3, 36));
-        const vifs = [0.75, 0.3, 0.14]; // part du chemin faite à chaque image
-        suivi = suivi.map((s, k) => s.map((x, i) => x + ((v[i] ?? 0) - x) * (Tokimy.edition ? 1 : vifs[k])));
+        const vifs = [0.75, 0.3, 0.14].map(pas); // part du chemin faite à chaque image
+        suivi = suivi.map((s, k) => s.map((x, i) => x + ((v[i] ?? 0) - x) * (Audio.fixe ? 1 : vifs[k])));
+    }
+
+    // Une note, de 0 à 1, selon la sensibilité. Au-dessus de 1, les notes douces montent sans écraser les pics.
+    function doser(n: real): real {
+        const x = Math.min(1, n / fort);
+        return sensibilite < 1 ? x * sensibilite : Math.pow(x, 1 / sensibilite);
     }
 
     // Les crêtes d'une couche, du centre vers le bord droit : chaque note forte devient un pic aux flancs creusés, comme une chaîne de montagnes
@@ -66,11 +78,12 @@ Item {
         // sans les tout premiers graves, souvent vides, ni les derniers aigus : moins de pics, plus larges
         const de = 3, a = 35, f = 3, m = (a - de) * f, h = Array(m + 1).fill(0), pente = 0.8;
         for (let i = de; i <= a; i++)
-            h[(i - de) * f] = Math.pow(Math.min(1, s[i] / fort), 1.8) * (1 - 0.55 * (i - de) / (a - de));
+            h[(i - de) * f] = Math.pow(doser(s[i]), 1.8) * (1 - 0.55 * (i - de) / (a - de));
         for (let i = 1; i <= m; i++) h[i] = Math.max(h[i], h[i - 1] * pente);
         for (let i = m - 1; i >= 0; i--) h[i] = Math.max(h[i], h[i + 1] * pente);
         const pts = [Qt.point(-20, height + 20)], bas = 12 * u, L = width / 2;
-        const y = i => height - (bas + (height - bas - 4) * (0.76 * h[i] + 0.12 * (h[Math.abs(i - 1)] + h[Math.min(m, i + 1)]))) * montee;
+        const cote = i => { const t = Math.min(1, Math.max(0, (1 - large * i / m) / 0.4)); return 1 - bord * (1 - t * t * (3 - 2 * t)); };
+        const y = i => height - cote(i) * (bas + (height - bas - 4) * (0.76 * h[i] + 0.12 * (h[Math.abs(i - 1)] + h[Math.min(m, i + 1)]))) * montee;
         pts.push(Qt.point(-20, y(0)));
         for (let i = 0; i <= m; i++) pts.push(Qt.point(L * large * i / m, y(i)));
         pts.push(Qt.point(L + 20, height + 20), pts[0]);
@@ -95,7 +108,7 @@ Item {
     // 32 niveaux, du centre vers le bord, en deux matrices : c'est ce qu'un shader reçoit le plus simplement
     function matrice(k: int, debut: int): var {
         const s = suivi[k];
-        return Qt.matrix4x4(...Array.from({ length: 16 }, (_, i) => Math.pow(Math.min(1, s[3 + debut + i] / fort), 1.6) * (1 - 0.4 * (debut + i) / 31)));
+        return Qt.matrix4x4(...Array.from({ length: 16 }, (_, i) => Math.pow(doser(s[3 + debut + i]), 1.6) * (1 - 0.4 * (debut + i) / 31)));
     }
 
     Loader {
@@ -108,7 +121,8 @@ Item {
             property real style: w.numero
             property real temps: w.temps
             property real montee: w.montee
-            property real basse: w.basse
+            property real basse: w.basse * Math.min(1, w.sensibilite)
+            property real bord: w.bord
             property vector2d taille: Qt.vector2d(width, height)
             property color c1: w.vives[0]
             property color c2: w.vives[1]
