@@ -19,10 +19,11 @@ Singleton {
     property string dossierImages: ""
 
     property string vue: ""            // catégorie montrée dans la grille
-    property var logos: []             // { id, nom, image } ou { id, nom, html, lignes, colonnes }
+    property var logos: []             // { id, nom, image } ou { id, nom, html }
     property bool chargement: false
-    readonly property int paquet: 45   // « Tous » a des centaines de logos : la grille grandit par paquets
-    property int montres: paquet
+    // « Tous » a des centaines de logos : la grille grandit par paquets, sans recréer ceux déjà là
+    readonly property int paquet: 45
+    readonly property ListModel affiches: ListModel {}
 
     readonly property var categorieVue: categories.find(c => c.id === vue) ?? null
     readonly property var categorieChoisie: reglage.mode === "categorie" ? categories.find(c => c.id === reglage.categorie) ?? null : null
@@ -60,8 +61,8 @@ Singleton {
     function voir(id: string): void {
         if (id !== vue) {
             vue = id;
-            montres = paquet;
             logos = [];
+            affiches.clear();
         }
         if (!id)
             return;
@@ -70,8 +71,15 @@ Singleton {
             if (id !== f.vue)
                 return;
             f.logos = Array.isArray(v) ? v : [];
+            f.affiches.clear();
+            f.montrerPlus();
             f.chargement = false;
         });
+    }
+
+    function montrerPlus(): void {
+        affiches.append(logos.slice(affiches.count, affiches.count + paquet)
+            .map(l => ({ ident: l.id, nom: l.nom, html: l.html ?? "", image: l.image ?? "" })));
     }
 
     // mode : "categorie" (au hasard dans la catégorie), "logo" (toujours le même) ou "aucun" (logo habituel)

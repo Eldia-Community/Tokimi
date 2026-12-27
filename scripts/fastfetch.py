@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Logo de fastfetch choisi dans Tokimy : un seul logo, ou une catégorie tirée au hasard.
+"""Logo de fastfetch choisi dans Tokimy (Réglages › Terminal) : un seul logo, ou une catégorie tirée au hasard.
 
 fastfetch.py etat                 -> réglage actuel, terminal, branchement et catégories (JSON)
 fastfetch.py logos <categorie>    -> les logos d'une catégorie, avec leur aperçu (JSON)
@@ -206,7 +206,7 @@ def version_fastfetch():
 
 
 def apercu_integre(nom):
-    """Aperçu d'un logo intégré : {html, lignes, colonnes}, gardé en cache (il ne change qu'avec fastfetch)."""
+    """Aperçu d'un logo intégré : {html}, gardé en cache (il ne change qu'avec fastfetch)."""
     fichier = CACHE / version_fastfetch() / (re.sub(r"[^A-Za-z0-9_.-]", "_", nom) + ".json")
     try:
         return json.loads(fichier.read_text())
@@ -216,16 +216,12 @@ def apercu_integre(nom):
         brut = subprocess.run(["fastfetch", "--config", "none", "--logo", nom, "--structure", "break", "--pipe", "false"],
                               capture_output=True, text=True, timeout=5, env={**os.environ, "COLUMNS": "200"}).stdout
     except (OSError, subprocess.SubprocessError):
-        return {"html": "", "lignes": 0, "colonnes": 0}
+        return {"html": ""}
     visible = lambda l: re.sub(r"\x1b\[[0-9;]*m", "", l)
     lignes = [l.rstrip() for l in brut.splitlines()]
     while lignes and not visible(lignes[-1]).strip():
         lignes.pop()
-    apercu = {
-        "html": ansi_html("\n".join(lignes) + "\x1b[0m"),
-        "lignes": len(lignes),
-        "colonnes": max((len(visible(l)) for l in lignes), default=0),
-    }
+    apercu = {"html": ansi_html("\n".join(lignes) + "\x1b[0m")}
     fichier.parent.mkdir(parents=True, exist_ok=True)
     fichier.write_text(json.dumps(apercu, ensure_ascii=False))
     return apercu
@@ -309,8 +305,8 @@ SANS_LOGO = "-l|-h|-v|--logo*|--help*|--version|--list-*|--gen-config*|--print-*
 
 def texte_fish():
     motif = "^(" + SANS_LOGO.replace("*", ".*") + ")$"
-    return f"""# Ajouté par Tokimy (onglet Terminal) : fastfetch montre le logo choisi dans Tokimy,
-# un seul ou ceux d'une catégorie dans un ordre au hasard. Pour l'enlever : Tokimy › Terminal, ou effacer ce fichier.
+    return f"""# Ajouté par Tokimy (Réglages › Terminal) : fastfetch montre le logo choisi dans Tokimy,
+# un seul ou ceux d'une catégorie dans un ordre au hasard. Pour l'enlever : « Habituel » dans Tokimy, ou effacer ce fichier.
 function fastfetch --wraps fastfetch --description "fastfetch avec le logo choisi dans Tokimy"
     set -l liste "{LISTE}"
     set -l file "{FILE}"
@@ -339,8 +335,9 @@ def texte_posix(zsh):
     decoupe = "${=ligne}" if zsh else "$ligne"
     sans_joker = "" if zsh else "\n    local -; set -f"
     return f"""{DEBUT}
-# Ajouté par Tokimy (onglet Terminal) : fastfetch montre le logo choisi dans Tokimy.
-fastfetch() {{
+# Ajouté par Tokimy (Réglages › Terminal) : fastfetch montre le logo choisi dans Tokimy.
+# (« function » : un alias fastfetch déjà là ne casse pas la définition)
+function fastfetch {{
     local liste="{LISTE}" file="{FILE}" ligne type=chafa a
     for a in "$@"; do
         case "$a" in {SANS_LOGO}) command fastfetch "$@"; return ;; esac

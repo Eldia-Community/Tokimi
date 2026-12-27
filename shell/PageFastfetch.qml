@@ -147,14 +147,17 @@ Column {
         spacing: 8
         readonly property real cote: (width - spacing * (columns - 1)) / columns
         Repeater {
-            model: Fastfetch.logos.slice(0, Fastfetch.montres)
+            model: Fastfetch.affiches
             Rectangle {
                 id: tuile
-                required property var modelData
-                readonly property bool garde: pt.reglage.mode === "logo" && pt.reglage.logo === modelData.id
-                readonly property bool image: modelData.image !== undefined
+                required property string ident
+                required property string nom
+                required property string html
+                required property string image
+                readonly property bool garde: pt.reglage.mode === "logo" && pt.reglage.logo === ident
+                readonly property bool estImage: image !== ""
                 // les images au nom tiré au hasard (comme 743e82d3700f) n'affichent pas leur nom
-                readonly property string nom: image && /^[0-9a-f]{8,}$/i.test(modelData.nom) ? "" : modelData.nom
+                readonly property string etiquette: estImage && /^[0-9a-f]{8,}$/i.test(nom) ? "" : nom
                 width: grille.cote
                 height: Math.round(grille.cote * 0.95)
                 radius: 12
@@ -165,25 +168,24 @@ Column {
                 // zone du dessin, au-dessus du nom
                 Item {
                     id: cadre
-                    anchors { fill: parent; margins: 8; bottomMargin: tuile.nom ? 24 : 8 }
+                    anchors { fill: parent; margins: 8; bottomMargin: tuile.etiquette ? 24 : 8 }
                     // logo intégré : du texte en couleurs, écrit en 10 px puis réduit pour tenir
+                    // (rendu Qt : net à toute taille, sans texture par vignette, même pour les 544 logos)
                     Text {
                         id: dessin
-                        visible: !tuile.image
+                        visible: !tuile.estImage
                         anchors.centerIn: parent
                         textFormat: Text.RichText
-                        text: tuile.image ? "" : `<pre>${tuile.modelData.html ?? ""}</pre>`
+                        text: tuile.estImage ? "" : `<pre>${tuile.html}</pre>`
                         font { family: "monospace"; pixelSize: 10 }
                         color: "#dcdfe4"
                         scale: implicitWidth > 0 ? Math.min(1.3, cadre.width / implicitWidth, cadre.height / implicitHeight) : 1
-                        layer.enabled: !tuile.image
-                        layer.smooth: true
-                        layer.mipmap: true
+                        renderType: Text.QtRendering
                     }
                     Image {
-                        visible: tuile.image
+                        visible: tuile.estImage
                         anchors.fill: parent
-                        source: tuile.image ? "file://" + tuile.modelData.image : ""
+                        source: tuile.estImage ? "file://" + tuile.image : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         sourceSize.height: 220
@@ -192,11 +194,11 @@ Column {
                     }
                 }
                 Txt {
-                    visible: tuile.nom !== ""
+                    visible: tuile.etiquette !== ""
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 7 }
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
-                    text: tuile.nom
+                    text: tuile.etiquette
                     color: tuile.garde ? "#f2f2f5" : "#a9abb5"
                     font { family: "Rubik"; pixelSize: 11 }
                 }
@@ -211,15 +213,15 @@ Column {
                     Icone { anchors.centerIn: parent; text: "push_pin"; font.pixelSize: 14; color: tuile.garde ? "#17181c" : "#f2f2f5" }
                 }
                 HoverHandler { id: survol; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: if (!tuile.garde) Fastfetch.choisir("logo", "", tuile.modelData.id) }
+                TapHandler { onTapped: if (!tuile.garde) Fastfetch.choisir("logo", "", tuile.ident) }
             }
         }
     }
     Btn {
-        visible: Fastfetch.logos.length > Fastfetch.montres
+        visible: Fastfetch.affiches.count < Fastfetch.logos.length
         icone: "expand_more"
-        texte: Tokimy.tr(`Plus de logos (${Fastfetch.logos.length - Fastfetch.montres})`, `More logos (${Fastfetch.logos.length - Fastfetch.montres})`)
-        onClic: Fastfetch.montres += Fastfetch.paquet
+        texte: Tokimy.tr(`Plus de logos (${Fastfetch.logos.length - Fastfetch.affiches.count})`, `More logos (${Fastfetch.logos.length - Fastfetch.affiches.count})`)
+        onClic: Fastfetch.montrerPlus()
     }
     Note {
         visible: Fastfetch.lu
