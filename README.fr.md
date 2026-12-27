@@ -36,6 +36,7 @@ Tokimy pose une petite couche de widgets sur votre bureau. Choisissez une horlog
 - **Couleurs du thème du shell** (Caelestia, pywal, wallust) par défaut, ou du fond d'écran, ajustées pour rester lisibles selon ce qu'il y a derrière chaque widget
 - **Fonds d'écran** : cherchez dans tout le catalogue de [Wallhaven](https://wallhaven.cc) depuis l'onglet *Fonds* (anime, paysages, 4K et plus, tendances ou au hasard), téléchargez avec une barre de progression, puis mettez n'importe quel fond de votre dossier en un clic
 - **Fonds animés** : dans *Fonds › Animés*, parcourez des boucles **anime** venues de [Pixabay](https://pixabay.com) (ville la nuit, lofi, pluie, sakura, trains, cyberpunk, pixel art…, avec une clé Pixabay gratuite collée une seule fois) ou des vidéos **nature et espace** sous licence libre venues de [Wikimedia Commons](https://commons.wikimedia.org) (espace, aurores, mer, orages, neige…), par thème ou par recherche, en Full HD ou en 4K, et téléchargez-les avec une barre de progression dans `Vidéos/Wallpapers`. Un clic met une vidéo en fond d'écran (avec [mpvpaper](https://github.com/GhostNaN/mpvpaper)) : elle tourne en boucle, sans le son, sous les widgets, se met en pause quand une fenêtre plein écran la cache, et revient à la session suivante
+- **Logo de fastfetch** : dans *Réglages › Terminal*, choisissez le dessin que [fastfetch](https://github.com/fastfetch-cli/fastfetch) affiche dans le terminal parmi plus de 500 logos rangés par famille (Arch, Debian et Ubuntu, Fedora, BSD…) ou vos images, ou prenez une catégorie entière : chaque nouveau terminal montre alors un autre de ses logos, dans un ordre au hasard, jusqu'à les avoir tous vus. Pour fish, bash et zsh ; *Habituel* enlève tout
 - **Galerie de thèmes** montrés sur *votre* fond d'écran, et thèmes en un seul fichier `.tokimy` à partager
 - **Fait bon ménage avec l'existant** : modifiez ou masquez les widgets Quickshell déjà sur votre bureau
 - **Dans le menu des applications, mises à jour depuis l'interface** : plus de terminal après l'installation
@@ -188,6 +189,7 @@ Un thème ne contient que des réglages, jamais de code. Votre ville, votre fond
 | Sorties anime | Vos recherches et les titres suivis, vers AniList |
 | Paroles | Rien tant qu'elles ne sont pas activées, puis le titre, l'artiste, l'album et la durée de ce qui joue, vers LRCLIB. Rien si vous avez votre propre fichier `.lrc` |
 | Galerie et mises à jour | Téléchargées depuis GitHub. Partager un thème envoie son contenu, textes compris |
+| Logo de fastfetch | Rien. Tokimy ajoute à votre shell un petit fichier (`~/.config/fish/conf.d/tokimy-fastfetch.fish`, ou un bloc dans `.bashrc` ou `.zshrc`), enlevé avec *Habituel* |
 | Effet de profondeur, couleurs | Rien : tout est calculé sur votre ordinateur |
 
 ## Dépannage

@@ -48,7 +48,7 @@ Rectangle {
         spacing: 5
         Repeater {
             model: [["widgets", "Widgets"], ["brouillons", Tokimy.tr("Brouillons", "Drafts")], ["themes", Tokimy.tr("Thèmes", "Themes")], ["existants", Tokimy.tr("Déjà là", "Existing")], ["fonds", Tokimy.tr("Fonds", "Wallpapers")], ["reglages", Installation.disponibles > 0 ? "•" : "", "settings"]]
-            Btn { required property var modelData; implicitWidth: contenu + 14; texte: modelData[1]; icone: modelData[2] ?? ""; actif: p.onglet === modelData[0]; onClic: p.onglet = modelData[0] }
+            Btn { required property var modelData; implicitWidth: contenu + 14; texte: modelData[1]; icone: modelData[2] ?? ""; actif: p.onglet === modelData[0] || (p.onglet === "terminal" && modelData[0] === "reglages"); onClic: p.onglet = modelData[0] }
         }
     }
 
@@ -809,6 +809,13 @@ Rectangle {
                 width: vue.width
                 sourceComponent: PageFonds { width: vue.width }
             }
+            // ---------- Logo de fastfetch ----------
+            Loader {
+                active: p.onglet === "terminal"
+                visible: active
+                width: vue.width
+                sourceComponent: PageFastfetch { width: vue.width; onRetour: p.onglet = "reglages" }
+            }
 
             Column {
                 visible: p.onglet === "reglages"
@@ -833,6 +840,48 @@ Rectangle {
                     visible: Tokimy.demarrage.actif === true && Tokimy.demarrage.session === false
                     text: Tokimy.tr("Votre session ne semble pas lancer les applications au démarrage (Hyprland sans uwsm ?). Ajoutez « exec-once = tokimy start » à la configuration de Hyprland.",
                         "Your session doesn't seem to run startup applications (Hyprland without uwsm?). Add “exec-once = tokimy start” to your Hyprland config.")
+                }
+
+                // ---------- Terminal : logo de fastfetch (PageFastfetch) ----------
+                Titre { text: "Terminal" }
+                Rectangle {
+                    width: parent.width
+                    height: 58
+                    radius: 14
+                    color: zoneFastfetch.containsMouse ? "#30323a" : "#2a2c33"
+                    onVisibleChanged: if (visible) Fastfetch.lire()
+                    Component.onCompleted: if (visible) Fastfetch.lire()
+                    Rectangle {
+                        id: pastilleFastfetch
+                        anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                        width: 34
+                        height: 34
+                        radius: 17
+                        color: "#3d3f47"
+                        Icone { anchors.centerIn: parent; text: "terminal"; font.pixelSize: 19; color: "#f2f2f5" }
+                    }
+                    Column {
+                        anchors { left: pastilleFastfetch.right; leftMargin: 12; right: flecheFastfetch.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        spacing: 2
+                        Txt { text: Tokimy.tr("Logo de fastfetch", "Fastfetch logo"); color: "#f2f2f5"; font { family: "Rubik"; pixelSize: 14 } }
+                        Txt {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            color: "#a9abb5"
+                            font { family: "Rubik"; pixelSize: 12 }
+                            text: Fastfetch.reglage.mode === "categorie" ? Tokimy.tr(`Au hasard : ${Fastfetch.nomDe(Fastfetch.categorieChoisie) || Fastfetch.reglage.categorie}`, `Shuffle: ${Fastfetch.nomDe(Fastfetch.categorieChoisie) || Fastfetch.reglage.categorie}`)
+                                : Fastfetch.reglage.mode === "logo" ? Tokimy.tr(`Toujours : ${Fastfetch.nomLogo(Fastfetch.reglage.logo)}`, `Always: ${Fastfetch.nomLogo(Fastfetch.reglage.logo)}`)
+                                : Tokimy.tr("Choisir le logo du terminal", "Pick the terminal's logo")
+                        }
+                    }
+                    Icone {
+                        id: flecheFastfetch
+                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        text: "chevron_right"
+                        font.pixelSize: 22
+                        color: "#a9abb5"
+                    }
+                    MouseArea { id: zoneFastfetch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: p.onglet = "terminal" }
                 }
 
                 // ---------- Mises à jour et modèle de profondeur ----------
