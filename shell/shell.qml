@@ -13,6 +13,9 @@ ShellRoot {
 
     // Démarre la vérification des mises à jour (voir Installation.qml)
     readonly property bool majAuto: Installation.automatique
+    // Charge VerreCaelestia dès le démarrage : pendant un fond animé, l'image derrière le cadre en verre
+    // de Caelestia suit, même sans ouvrir l'éditeur
+    readonly property bool verreCaelestia: VerreCaelestia.actif
 
     // Une autre surface s'est posée sur la couche de Tokimy, au-dessus de lui, sur ces écrans
     signal repasserDevant(ecrans: var)

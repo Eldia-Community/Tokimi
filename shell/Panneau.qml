@@ -884,6 +884,63 @@ Rectangle {
                     MouseArea { id: zoneFastfetch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: p.onglet = "terminal" }
                 }
 
+                // ---------- Caelestia : son cadre en verre liquide (VerreCaelestia) ----------
+                Titre { visible: VerreCaelestia.caelestia; text: "Caelestia" }
+                Bascule {
+                    visible: VerreCaelestia.caelestia
+                    width: parent.width
+                    enabled: VerreCaelestia.prisEnCharge && !VerreCaelestia.enCours
+                    nom: Tokimy.tr("Barre en verre liquide", "Liquid glass bar")
+                    aide: Tokimy.tr("La barre de Caelestia, son bord et ses panneaux deviennent du verre : le fond d'écran se voit au travers, courbé près des bords, comme sur iOS 26.",
+                        "Caelestia's bar, border and panels turn into glass: the wallpaper shows through, bent near the edges, like iOS 26.")
+                    valeur: VerreCaelestia.actif
+                    onChange: v => VerreCaelestia.basculer(v)
+                    onVisibleChanged: if (visible) VerreCaelestia.lire()
+                }
+                Note {
+                    visible: VerreCaelestia.caelestia && (!VerreCaelestia.prisEnCharge || VerreCaelestia.erreur !== "")
+                    text: {
+                        switch (VerreCaelestia.erreur) {
+                        case "sauvegarde":
+                            return Tokimy.tr("La copie de ContentWindow.qml gardée par Tokimy a disparu : impossible de remettre Caelestia comme avant.", "The copy of ContentWindow.qml kept by Tokimy is gone: Caelestia can't be put back as it was.");
+                        case "chargement":
+                            return Tokimy.tr("Caelestia n'a pas réussi à charger le verre : Tokimy a remis son fichier d'origine et l'a relancé.", "Caelestia couldn't load the glass: Tokimy put its original file back and restarted it.");
+                        case "relance":
+                            return Tokimy.tr("Caelestia ne s'est pas relancé. Pour le retrouver, tape « caelestia shell -d » dans un terminal.", "Caelestia didn't restart. To get it back, run “caelestia shell -d” in a terminal.");
+                        default:
+                            return Tokimy.tr("Cette version de Caelestia n'est pas prise en charge : son fichier modules/drawers/ContentWindow.qml est trop différent.", "This Caelestia version isn't supported: its modules/drawers/ContentWindow.qml file is too different.");
+                        }
+                    }
+                }
+                Note {
+                    visible: VerreCaelestia.caelestia && VerreCaelestia.prisEnCharge && !VerreCaelestia.installe
+                    text: Tokimy.tr("La première fois, Tokimy ajoute le verre à Caelestia puis le relance : la barre disparaît quelques secondes. Si Caelestia ne repart pas avec le verre, Tokimy remet son fichier d'origine tout seul.",
+                        "The first time, Tokimy adds the glass to Caelestia and restarts it: the bar disappears for a few seconds. If Caelestia doesn't come back with the glass, Tokimy puts its original file back by itself.")
+                }
+                Note {
+                    visible: VerreCaelestia.installe
+                    text: Tokimy.tr("Le verre est installé dans Caelestia : VerreCadre.qml et son shader dans modules/drawers, et quelques lignes dans ContentWindow.qml, dont l'original est gardé à côté. « Retirer » remet tout comme avant et relance Caelestia.",
+                        "The glass is installed in Caelestia: VerreCadre.qml and its shader in modules/drawers, and a few lines in ContentWindow.qml, whose original is kept next to it. “Remove” puts everything back and restarts Caelestia.")
+                }
+                Note {
+                    visible: VerreCaelestia.installe && !VerreCaelestia.aJour
+                    text: Tokimy.tr("Un nouveau verre est arrivé avec cette version de Tokimy. Pour le prendre, Caelestia est relancé une fois.",
+                        "A new glass came with this version of Tokimy. To use it, Caelestia restarts once.")
+                }
+                Btn {
+                    visible: VerreCaelestia.installe && !VerreCaelestia.aJour
+                    enabled: !VerreCaelestia.enCours
+                    texte: Tokimy.tr("Mettre à jour le verre", "Update the glass")
+                    onClic: VerreCaelestia.mettreAJour()
+                }
+                Btn {
+                    visible: VerreCaelestia.installe
+                    enabled: !VerreCaelestia.enCours
+                    confirmer: true
+                    texte: Tokimy.tr("Retirer de Caelestia", "Remove from Caelestia")
+                    onClic: VerreCaelestia.retirer()
+                }
+
                 // ---------- Mises à jour et modèle de profondeur ----------
                 Titre { text: "Tokimy" }
                 Note {
