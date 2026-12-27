@@ -314,6 +314,17 @@ Singleton {
             appliquer(widgets.map(x => x.id === id ? Object.assign({}, x, parDefaut(x)) : x), "");
     }
     property bool autresCaches: false // l'éditeur a dû dessiner son fond : les widgets des autres programmes sont dessous
+    // Écrans dont le bureau est caché par une fenêtre en mosaïque ou plein écran (voir shell.qml).
+    // Quand aucun bureau ne se voit, rien ne sert d'animer : le visualiseur se met en pause.
+    property var ecransCouverts: ({})
+    readonly property bool bureauVisible: Quickshell.screens.some(e => !ecransCouverts[e.name])
+    function couvrir(ecran: string, couvert: bool): void {
+        if (!!ecransCouverts[ecran] === couvert)
+            return;
+        const c = Object.assign({}, ecransCouverts);
+        c[ecran] = couvert;
+        ecransCouverts = c;
+    }
     function ajouter(type: string, contenu: string): void {
         // un seul visualiseur : le deuxième se poserait exactement sur le premier
         const deja = type === "visualiseur" ? widgets.find(w => w.type === type) : null;

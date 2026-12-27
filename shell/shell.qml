@@ -30,6 +30,9 @@ ShellRoot {
         function onRawEvent(e: HyprlandEvent): void {
             if (e.name === "openlayer" && e.data !== "tokimy")
                 ordreCouches.verifier();
+            // Pour savoir si une fenêtre flotte (lastIpcObject), Hyprland doit être relu
+            else if (e.name === "openwindow" || e.name === "changefloatingmode")
+                Hyprland.refreshToplevels();
         }
     }
     Process {
@@ -89,6 +92,11 @@ ShellRoot {
             readonly property var fenetres: Hyprland.monitorFor(modelData)?.activeWorkspace?.toplevels?.values ?? null
             readonly property bool degage: fenetres !== null && fenetres.length === 0
             readonly property bool fondDessine: edition && !degage
+            // Une fenêtre en mosaïque ou plein écran cache le bureau. Tant que Hyprland n'a pas dit
+            // si elle flotte (lastIpcObject vide), on la compte comme couvrante.
+            readonly property bool couvert: fenetres !== null && fenetres.some(t => !(t.lastIpcObject?.floating ?? false))
+            onCouvertChanged: Tokimy.couvrir(modelData.name, couvert)
+            Component.onCompleted: Tokimy.couvrir(modelData.name, couvert)
             onEditionChanged: if (edition) Hyprland.refreshToplevels()
             Binding { target: Tokimy; property: "autresCaches"; value: win.fondDessine; when: win.edition }
             readonly property real echelle: height / 1080
