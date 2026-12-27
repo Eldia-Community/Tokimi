@@ -79,7 +79,7 @@ Column {
                 radius: height / 2
                 color: Qt.alpha(lecteur.teinte, 0.25)
                 Rectangle {
-                    width: parent.width * Tokimy.progression
+                    width: Math.round(parent.width * Tokimy.progression) // au pixel près : pas de rendu pour rien
                     height: parent.height
                     radius: height / 2
                     color: lecteur.teinte
