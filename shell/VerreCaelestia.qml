@@ -15,6 +15,7 @@ Singleton {
     property bool caelestia: false     // Caelestia est dans ~/.config/quickshell/caelestia
     property bool prisEnCharge: true   // son fichier a les repères attendus
     property bool installe: false
+    property bool aJour: true          // le verre installé est celui de cette version de Tokimy
     property bool actif: false
     property bool enCours: false
     property string erreur: ""         // "", "caelestia", "version", "sauvegarde", "chargement" ou "relance"
@@ -32,6 +33,11 @@ Singleton {
         lancer(v ? ["activer", image] : ["desactiver"]);
     }
     function retirer(): void { lancer(["retirer"]); }
+    // un verre d'une version plus ancienne de Tokimy : réinstallé, puis allumé (Caelestia est relancé)
+    function mettreAJour(): void {
+        actif = true;
+        lancer(["activer", image]);
+    }
 
     // Une commande à la fois ; une demande arrivée pendant ce temps passe juste après
     property var suivante: null
@@ -55,6 +61,7 @@ Singleton {
                 c.caelestia = v.caelestia === true;
                 c.prisEnCharge = v.prisEnCharge !== false;
                 c.installe = v.installe === true;
+                c.aJour = v.aJour !== false;
                 c.actif = v.actif === true;
                 c.erreur = v.erreur ?? "";
                 c.lu = true;

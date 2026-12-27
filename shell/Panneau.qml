@@ -922,6 +922,17 @@ Rectangle {
                     text: Tokimy.tr("Le verre est installé dans Caelestia : VerreCadre.qml et son shader dans modules/drawers, et quelques lignes dans ContentWindow.qml, dont l'original est gardé à côté. « Retirer » remet tout comme avant et relance Caelestia.",
                         "The glass is installed in Caelestia: VerreCadre.qml and its shader in modules/drawers, and a few lines in ContentWindow.qml, whose original is kept next to it. “Remove” puts everything back and restarts Caelestia.")
                 }
+                Note {
+                    visible: VerreCaelestia.installe && !VerreCaelestia.aJour
+                    text: Tokimy.tr("Un nouveau verre est arrivé avec cette version de Tokimy. Pour le prendre, Caelestia est relancé une fois.",
+                        "A new glass came with this version of Tokimy. To use it, Caelestia restarts once.")
+                }
+                Btn {
+                    visible: VerreCaelestia.installe && !VerreCaelestia.aJour
+                    enabled: !VerreCaelestia.enCours
+                    texte: Tokimy.tr("Mettre à jour le verre", "Update the glass")
+                    onClic: VerreCaelestia.mettreAJour()
+                }
                 Btn {
                     visible: VerreCaelestia.installe
                     enabled: !VerreCaelestia.enCours

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verre liquide pour le cadre de Caelestia : la barre, le bord et les panneaux (Réglages › Caelestia).
 
-caelestia_verre.py etat             -> {"caelestia", "prisEnCharge", "installe", "actif", "image", "dossier"} (JSON)
+caelestia_verre.py etat             -> {"caelestia", "prisEnCharge", "installe", "aJour", "actif", "image", "dossier"}
 caelestia_verre.py activer [image]  -> installe si besoin, puis allume le verre ; image : ce qui est derrière
                                        le cadre quand ce n'est pas le fond d'écran de Caelestia (l'image fixe
                                        d'un fond animé, par exemple)
@@ -12,8 +12,9 @@ caelestia_verre.py retirer          -> remet Caelestia comme avant (ContentWindo
 L'installation copie VerreCadre.qml et son shader (dossier caelestia/ de Tokimy) dans modules/drawers
 de Caelestia, et ajoute à ContentWindow.qml de quoi remplir son cadre de verre quand le fichier
 ~/.local/state/caelestia/verre-liquide le demande. Une copie de ContentWindow.qml est gardée à côté
-(ContentWindow.qml.avant-tokimy). Caelestia ne relit pas ses fichiers tout seul (watchFiles: false) :
-après une installation ou un retrait, s'il tourne, il est relancé (quelques secondes sans barre). S'il ne
+(ContentWindow.qml.avant-tokimy). Un verre d'une version plus ancienne de Tokimy est refait à partir de
+cette copie. Caelestia ne relit pas ses fichiers tout seul (watchFiles: false) : après une installation,
+une mise à jour ou un retrait, s'il tourne, il est relancé (quelques secondes sans barre). S'il ne
 repart pas avec le verre, ou si son journal dit qu'il n'a pas pu le charger, son fichier d'origine est
 remis et il est relancé. Allumer ou éteindre le verre ensuite ne demande que le fichier verre-liquide,
 que Caelestia surveille.
@@ -41,15 +42,30 @@ SAUVEGARDE = TIROIRS / "ContentWindow.qml.avant-tokimy"
 DRAPEAU = ETAT / "caelestia" / "verre-liquide"
 SOURCES = Path(__file__).resolve().parent.parent / "caelestia"
 FICHIERS = ["VerreCadre.qml", "verre-cadre.frag", "verre-cadre.frag.qsb"]
-MARQUE = "verre liquide (Tokimy)"
+# Repère du code ajouté à ContentWindow.qml, avec son numéro de version : une version plus ancienne
+# est remplacée à la prochaine activation, à partir de la copie du fichier d'origine
+MARQUE_BASE = "verre liquide (Tokimy)"
+MARQUE = MARQUE_BASE + " 2"
 # Lancé depuis Tokimy, qs hériterait de ses variables QS_* et viserait Tokimy au lieu de Caelestia
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("QS_")}
 
-# Après « property color surfaceColour » : l'état du verre, lu dans le fichier écrit par Tokimy
+# Après « property color surfaceColour » : l'état du verre, lu dans le fichier écrit par Tokimy, et le
+# fond d'écran vu à travers
 PROPRIETES = """\
-// verre liquide (Tokimy) : allumé quand ~/.local/state/caelestia/verre-liquide le demande
+// verre liquide (Tokimy) 2 : allumé quand ~/.local/state/caelestia/verre-liquide le demande
 property bool verreLiquide: false
 property string verreImage: "" // ce qui est derrière le cadre, quand ce n'est pas le fond d'écran
+// le fond d'écran est chargé une fois puis gardé : rallumer le verre est immédiat
+property bool verreFondPret: false
+// 0 : le cadre d'origine, 1 : le verre ; il apparaît en courbant peu à peu la lumière, et part de même
+property real verreProg: verreLiquide && (verreFondPret || !verreFond.chemin) ? 1 : 0
+
+Behavior on verreProg {
+    NumberAnimation {
+        duration: 550
+        easing.type: Easing.OutCubic
+    }
+}
 
 FileView {
     path: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/caelestia/verre-liquide`
@@ -69,17 +85,39 @@ FileView {
         root.verreImage = "";
     }
 }
+
+Image {
+    id: verreFond
+
+    readonly property string chemin: root.verreImage || Wallpapers.current
+
+    anchors.fill: parent
+    visible: false
+    // chemin encodé : un « # » ou un « ? » dans le nom ne coupe pas l'adresse
+    source: (root.verreLiquide || root.verreFondPret) && chemin ? `file://${chemin.split("/").map(encodeURIComponent).join("/")}` : ""
+    sourceSize.width: root.width
+    fillMode: Image.PreserveAspectCrop
+    asynchronous: true
+    // le verre floute en lisant des versions réduites de l'image : il lui faut les mipmaps du calque
+    layer.enabled: root.verreFondPret
+    layer.mipmap: true
+    layer.smooth: true
+    onStatusChanged: {
+        if (status === Image.Ready || status === Image.Error)
+            root.verreFondPret = true;
+    }
+}
 """
 
 # Le calque qui dessine le cadre : en mode verre, la forme est dessinée en blanc (avec mipmaps) et
 # VerreCadre la remplit ; sinon, l'ombre d'origine
 CALQUE = """\
-opacity: root.verreLiquide ? 1 : root.surfaceColour.a
+opacity: root.verreProg > 0 ? 1 : root.surfaceColour.a
 layer.enabled: true
-// verre liquide (Tokimy) : la forme du cadre en blanc, remplie de verre par VerreCadre
-layer.mipmap: root.verreLiquide
-layer.smooth: root.verreLiquide
-layer.effect: root.verreLiquide ? effetVerre : effetOmbre
+// verre liquide (Tokimy) 2 : la forme du cadre en blanc, remplie de verre par VerreCadre
+layer.mipmap: root.verreProg > 0
+layer.smooth: root.verreProg > 0
+layer.effect: root.verreProg > 0 ? effetVerre : effetOmbre
 
 Component {
     id: effetOmbre
@@ -91,15 +129,18 @@ Component {
     id: effetVerre
 
     VerreCadre {
-        fondEcran: root.verreImage || Wallpapers.current
+        fond: verreFond
+        fondPret: verreFond.status === Image.Ready
+        prog: root.verreProg
         gauche: bar.implicitWidth
         haut: root.borderThickness
         droite: root.borderThickness
         bas: root.borderThickness
         rayon: root.borderRounding
-        surface: Colours.palette.m3surface
+        surface: root.surfaceColour
         clair: Colours.light
         ombre: 0.24 * (1 - root.fsTransitionProg)
+        ombreOrigine: Math.max(0, root.shadowOpacity)
     }
 }
 """
@@ -115,10 +156,17 @@ def decaler(texte, retrait):
     return "".join(retrait + l if l.strip() else l for l in texte.splitlines(True))
 
 
-def modifier(t):
-    """ContentWindow.qml avec le verre, ou None si cette version de Caelestia n'a pas les mêmes repères."""
-    if MARQUE in t:
+def original(t):
+    """ContentWindow.qml tel que Caelestia l'a écrit : t lui-même, ou sa copie si t porte déjà le verre
+    (None si cette copie a disparu)."""
+    if MARQUE_BASE not in t:
         return t
+    return SAUVEGARDE.read_text() if SAUVEGARDE.is_file() else None
+
+
+def modifier(t):
+    """ContentWindow.qml d'origine (t) avec le verre, ou None si cette version de Caelestia n'a pas les
+    mêmes repères."""
     if not RE_SURFACE.search(t) or not RE_CALQUE.search(t) or not RE_GROUPE.search(t):
         return None
     if not re.search(r"^import Quickshell\.Io[ \t]*$", t, re.M):
@@ -134,7 +182,7 @@ def modifier(t):
         return decaler(CALQUE.replace("@CORPS@", corps), m.group("i"))
 
     t = RE_CALQUE.sub(calque, t, count=1)
-    return RE_GROUPE.sub(lambda m: m.group(1) + 'color: root.verreLiquide ? "white" : root.surfaceColour', t, count=1)
+    return RE_GROUPE.sub(lambda m: m.group(1) + 'color: root.verreProg > 0 ? "white" : root.surfaceColour', t, count=1)
 
 
 def lire_drapeau():
@@ -154,11 +202,15 @@ def ecrire_drapeau(actif, image=""):
 
 def etat():
     t = FENETRE.read_text() if FENETRE.is_file() else ""
-    installe = MARQUE in t and all((TIROIRS / f).is_file() for f in FICHIERS)
+    installe = MARQUE_BASE in t and all((TIROIRS / f).is_file() for f in FICHIERS)
+    orig = original(t)
     return {
         "caelestia": FENETRE.is_file(),
-        "prisEnCharge": installe or (bool(t) and modifier(t) is not None),
+        "prisEnCharge": installe or (bool(orig) and modifier(orig) is not None),
         "installe": installe,
+        # le verre installé est celui de cette version de Tokimy (sinon : à mettre à jour)
+        "aJour": installe and MARQUE in t and all((TIROIRS / f).read_bytes() == (SOURCES / f).read_bytes()
+                                                  for f in FICHIERS),
         "actif": installe and lire_drapeau().get("actif") is True,
         "image": lire_drapeau().get("image") or "",
         "dossier": str(CAELESTIA),
@@ -253,7 +305,7 @@ def verre_charge():
     if not attendre(lu, 20):
         return bool(instances())  # journal illisible : on s'en tient à « il tourne »
     if "Configuration Loaded" in journal:
-        time.sleep(3)  # le cadre et son effet se créent juste après
+        time.sleep(1.5)  # le cadre et son effet se créent juste après
         lu()
     if "Failed to load configuration" in journal:
         return False
@@ -277,7 +329,11 @@ def installer():
     if not FENETRE.is_file():
         return "caelestia"
     t = FENETRE.read_text()
-    nouveau = modifier(t)
+    orig = original(t)
+    if orig is None:
+        return "sauvegarde"
+    # déjà la bonne version, ou une plus ancienne : refaite à partir de l'original
+    nouveau = t if MARQUE in t else modifier(orig)
     if nouveau is None:
         return "version"
     # le fichier surveillé doit exister avant que Caelestia ne se recharge
@@ -288,6 +344,7 @@ def installer():
         source, cible = SOURCES / nom, TIROIRS / nom
         if not cible.is_file() or cible.read_bytes() != source.read_bytes():
             shutil.copyfile(source, cible)
+            change = True  # Caelestia garde l'ancien verre en mémoire tant qu'il n'est pas relancé
     if nouveau != t:
         if not SAUVEGARDE.exists():
             shutil.copyfile(FENETRE, SAUVEGARDE)
@@ -301,7 +358,7 @@ def retirer():
         ecrire_drapeau(False)
     t = FENETRE.read_text() if FENETRE.is_file() else ""
     global change
-    if MARQUE in t:
+    if MARQUE_BASE in t:
         if not SAUVEGARDE.is_file():
             return "sauvegarde"
         FENETRE.write_text(SAUVEGARDE.read_text())
