@@ -14,8 +14,16 @@ Column {
     readonly property var ici: Fastfetch.categorieVue
     readonly property string nomIci: Fastfetch.nomDe(ici)
     readonly property bool hasardIci: reglage.mode === "categorie" && reglage.categorie === Fastfetch.vue
+    readonly property bool anime: Fastfetch.vue === "anime"
+    property bool catalogue: false // catalogue d'AniList ouvert
 
     signal retour
+
+    // temps restant du détourage, environ 6 s par portrait
+    function reste(fr: bool): string {
+        const min = Math.round((Fastfetch.total - Fastfetch.fait) * 6 / 60);
+        return min < 1 ? (fr ? "moins d'une minute" : "less than a minute") : fr ? `encore environ ${min} min` : `about ${min} min left`;
+    }
 
     // à chaque ouverture de l'onglet : l'état du terminal, et les images ajoutées entre-temps
     Component.onCompleted: Fastfetch.rafraichir()
@@ -137,6 +145,165 @@ Column {
         visible: pt.ici?.type === "images" && pt.ici.nombre === 0
         text: Tokimy.tr("Mettez vos images (PNG, JPG ou WebP) dans ce dossier, puis revenez sur cet onglet.", "Put your pictures (PNG, JPG or WebP) in this folder, then come back to this tab.")
     }
+    // ---------- Personnages d'anime : catalogue d'AniList ----------
+    Btn {
+        visible: pt.anime
+        width: pt.width
+        icone: pt.catalogue ? "expand_less" : "person_add"
+        texte: pt.catalogue ? Tokimy.tr("Fermer le catalogue", "Close the catalog") : Tokimy.tr("Ajouter des personnages d'anime", "Add anime characters")
+        onClic: {
+            pt.catalogue = !pt.catalogue;
+            if (pt.catalogue && !Fastfetch.persosCherches)
+                Fastfetch.chercherPersos(false);
+        }
+    }
+    // téléchargement puis détourage, même catalogue fermé
+    Column {
+        visible: Fastfetch.etape !== ""
+        width: pt.width
+        spacing: 6
+        Txt {
+            width: parent.width
+            wrapMode: Text.Wrap
+            color: "#f2f2f5"
+            font { family: "Rubik"; pixelSize: 13 }
+            text: Fastfetch.etape === "telechargement" ? Tokimy.tr(`Téléchargement des portraits : ${Fastfetch.fait} sur ${Fastfetch.total}`, `Downloading portraits: ${Fastfetch.fait} of ${Fastfetch.total}`)
+                : Tokimy.tr(`Détourage : ${Fastfetch.fait} sur ${Fastfetch.total}, ${pt.reste(true)}. Les portraits sont déjà dans le terminal.`,
+                    `Removing backgrounds: ${Fastfetch.fait} of ${Fastfetch.total}, ${pt.reste(false)}. The portraits are already in your terminal.`)
+        }
+        Rectangle {
+            width: parent.width
+            height: 5
+            radius: 3
+            color: "#3d3f47"
+            Rectangle {
+                height: parent.height
+                radius: 3
+                color: "#7fd3ad"
+                width: parent.width * (Fastfetch.total > 0 ? Fastfetch.fait / Fastfetch.total : 0)
+                Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+            }
+        }
+    }
+    Btn {
+        visible: pt.anime && Fastfetch.etape === "" && Fastfetch.aDetourer > 0 && Fastfetch.detourage !== ""
+        icone: "content_cut"
+        texte: Tokimy.tr(`Détourer les ${Fastfetch.aDetourer} portraits restants`, `Remove the background of ${Fastfetch.aDetourer} remaining portraits`)
+        onClic: Fastfetch.detourerRestants()
+    }
+    Column {
+        visible: pt.anime && pt.catalogue
+        width: pt.width
+        spacing: 10
+
+        Row {
+            spacing: 8
+            Champ {
+                id: recherchePerso
+                width: pt.width - chercherPerso.width - 8
+                indice: Tokimy.tr("Gojo, Frieren, One Piece… vide : les plus aimés", "Gojo, Frieren, One Piece… empty: most liked")
+                Component.onCompleted: texte = Fastfetch.persosTexte
+                onValide: { Fastfetch.persosTexte = texte.trim(); Fastfetch.chercherPersos(false); }
+            }
+            Btn { id: chercherPerso; icone: "search"; texte: Tokimy.tr("Chercher", "Search"); enabled: Fastfetch.persosEtat !== "cours"; onClic: recherchePerso.valide() }
+        }
+        Bascule {
+            width: pt.width
+            enabled: Fastfetch.detourage !== ""
+            nom: Tokimy.tr("Enlever le fond", "Remove the background")
+            aide: Fastfetch.detourage === "isnet-anime" ? Tokimy.tr("Avec le modèle Anime de Tokimy, environ 6 s par personnage, sur votre ordinateur.", "With Tokimy's Anime model, about 6 s per character, on your computer.")
+                : Fastfetch.detourage !== "" ? Tokimy.tr("Avec le modèle de détourage de Tokimy, environ 6 s par personnage, sur votre ordinateur. Le modèle Anime (Réglages › Effet de profondeur) détoure mieux les dessins.", "With Tokimy's cutout model, about 6 s per character, on your computer. The Anime model (Settings › Depth effect) handles drawings better.")
+                : Tokimy.tr("Téléchargez d'abord un modèle de détourage dans Réglages › Effet de profondeur, de préférence Anime. Sans lui, les portraits gardent leur fond.", "First download a cutout model in Settings › Depth effect, ideally Anime. Without one, portraits keep their background.")
+            valeur: Fastfetch.detourer && Fastfetch.detourage !== ""
+            onChange: v => Fastfetch.detourer = v
+        }
+        Btn {
+            readonly property int reste: Fastfetch.persos.filter(p => !p.ajoute && !Fastfetch.enCours[p.id]).length
+            visible: reste > 0
+            width: pt.width
+            actif: true
+            icone: "group_add"
+            texte: Tokimy.tr(`Tout ajouter (${reste})`, `Add them all (${reste})`)
+            onClic: Fastfetch.ajouterPersos(Fastfetch.persos)
+        }
+        Note {
+            visible: Fastfetch.persosEtat !== ""
+            text: Fastfetch.persosEtat === "cours" ? Tokimy.tr("Recherche…", "Searching…")
+                : Fastfetch.persosEtat === "vide" ? Tokimy.tr("Aucun personnage trouvé. Essayez un autre nom, ou le titre de l'anime.", "No character found. Try another name, or the anime's title.")
+                : Tokimy.tr("Pas de réponse d'AniList. Vérifiez la connexion, ou réessayez dans une minute.", "No answer from AniList. Check your connection, or try again in a minute.")
+        }
+        Grid {
+            id: grillePersos
+            width: pt.width
+            columns: 3
+            spacing: 8
+            readonly property real cote: (width - spacing * (columns - 1)) / columns
+            Repeater {
+                model: Fastfetch.persos
+                Rectangle {
+                    id: carte
+                    required property var modelData
+                    readonly property bool attente: Fastfetch.enCours[modelData.id] === true
+                    width: grillePersos.cote
+                    height: Math.round(grillePersos.cote * 1.42)
+                    radius: 12
+                    color: "#26282e"
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        source: carte.modelData.image
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: 240
+                        opacity: status === Image.Ready ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 180 } }
+                    }
+                    // nom et anime lisibles sur n'importe quel portrait
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: 46
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "transparent" }
+                            GradientStop { position: 1; color: "#e6000000" }
+                        }
+                    }
+                    Column {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 7 }
+                        Txt { width: parent.width; elide: Text.ElideRight; text: carte.modelData.nom; color: "#f2f2f5"; font { family: "Rubik"; pixelSize: 12; weight: Font.Medium } }
+                        Txt { width: parent.width; elide: Text.ElideRight; text: carte.modelData.serie; color: "#c9cad1"; font { family: "Rubik"; pixelSize: 10 } }
+                    }
+                    // ajouté, en cours, ou au survol : ajouter
+                    Rectangle {
+                        visible: carte.modelData.ajoute || carte.attente || survolPerso.hovered
+                        anchors { right: parent.right; top: parent.top; margins: 6 }
+                        width: 26
+                        height: 26
+                        radius: 13
+                        color: carte.modelData.ajoute ? "#7fd3ad" : "#e617181c"
+                        Icone {
+                            anchors.centerIn: parent
+                            text: carte.modelData.ajoute ? "check" : carte.attente ? "hourglass_top" : "add"
+                            font.pixelSize: 17
+                            color: carte.modelData.ajoute ? "#10241b" : "#f2f2f5"
+                        }
+                    }
+                    HoverHandler { id: survolPerso; cursorShape: carte.modelData.ajoute ? Qt.ArrowCursor : Qt.PointingHandCursor }
+                    TapHandler { onTapped: Fastfetch.ajouterPersos([carte.modelData]) }
+                }
+            }
+        }
+        Btn {
+            visible: Fastfetch.persos.length > 0 && Fastfetch.persosSuite
+            icone: "expand_more"
+            texte: Fastfetch.persosEtat === "cours" ? Tokimy.tr("Chargement…", "Loading…") : Tokimy.tr("Plus de personnages", "More characters")
+            enabled: Fastfetch.persosEtat !== "cours"
+            onClic: Fastfetch.chercherPersos(true)
+        }
+        Note { text: Tokimy.tr("Seuls le texte cherché et la page sont envoyés à AniList, sans compte ; les portraits viennent de son serveur d'images. Les personnages des animes pour adultes ne sont pas montrés.", "Only your search and the page number are sent to AniList, without an account; portraits come from its image server. Characters from adult anime are not shown.") }
+        Item { width: 1; height: 4 }
+        Titre { text: Tokimy.tr("Vos personnages", "Your characters") }
+    }
+
     Note { visible: Fastfetch.chargement; text: Tokimy.tr("Préparation des logos…", "Preparing the logos…") }
 
     // ---------- Les logos de la catégorie : un clic garde celui-ci ----------
@@ -154,6 +321,8 @@ Column {
                 required property string nom
                 required property string html
                 required property string image
+                required property int version
+                required property bool retirable
                 readonly property bool garde: pt.reglage.mode === "logo" && pt.reglage.logo === ident
                 readonly property bool estImage: image !== ""
                 // les images au nom tiré au hasard (comme 743e82d3700f) n'affichent pas leur nom
@@ -185,7 +354,7 @@ Column {
                     Image {
                         visible: tuile.estImage
                         anchors.fill: parent
-                        source: tuile.estImage ? "file://" + tuile.image : ""
+                        source: tuile.estImage ? Fastfetch.adresse(tuile.image, tuile.version) : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         sourceSize.height: 220
@@ -212,8 +381,20 @@ Column {
                     color: tuile.garde ? "#f2f2f5" : "#cc17181c"
                     Icone { anchors.centerIn: parent; text: "push_pin"; font.pixelSize: 14; color: tuile.garde ? "#17181c" : "#f2f2f5" }
                 }
+                // personnage ajouté par Tokimy : le retirer
+                Rectangle {
+                    visible: tuile.retirable && survol.hovered
+                    anchors { left: parent.left; top: parent.top; margins: 6 }
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: survolRetrait.hovered ? "#e06c75" : "#cc17181c"
+                    Icone { anchors.centerIn: parent; text: "close"; font.pixelSize: 14; color: "#f2f2f5" }
+                    HoverHandler { id: survolRetrait }
+                    TapHandler { onTapped: Fastfetch.retirer(tuile.ident) }
+                }
                 HoverHandler { id: survol; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: if (!tuile.garde) Fastfetch.choisir("logo", "", tuile.ident) }
+                TapHandler { onTapped: if (!tuile.garde && !survolRetrait.hovered) Fastfetch.choisir("logo", "", tuile.ident) }
             }
         }
     }
@@ -225,7 +406,7 @@ Column {
     }
     Note {
         visible: Fastfetch.lu
-        text: Tokimy.tr("Le changement se voit dans les nouveaux terminaux. Tokimy ajoute à votre shell un petit réglage, enlevé avec « Habituel ». Rien n'est envoyé sur Internet.",
-            "The change shows in new terminals. Tokimy adds a small setting to your shell, removed with “Usual”. Nothing is sent over the Internet.")
+        text: Tokimy.tr("Le changement se voit dans les nouveaux terminaux. Tokimy ajoute à votre shell un petit réglage, enlevé avec « Habituel ».",
+            "The change shows in new terminals. Tokimy adds a small setting to your shell, removed with “Usual”.")
     }
 }

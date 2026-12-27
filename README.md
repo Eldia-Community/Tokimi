@@ -36,7 +36,7 @@ Tokimy is a small, friendly widget layer for your desktop. Pick a clock, drop a 
 - **Colors from your shell's theme** (Caelestia, pywal, wallust) by default, or from your wallpaper, adjusted to stay readable over whatever is behind each widget
 - **Wallpapers**: search the whole [Wallhaven](https://wallhaven.cc) catalog from the *Wallpapers* tab (anime, scenery, 4K and up, trending or random), download with a progress bar, then set any wallpaper from your folder in one click
 - **Live wallpapers**: under *Wallpapers › Live*, browse **anime** loops from [Pixabay](https://pixabay.com) (city at night, lofi, rain, sakura, trains, cyberpunk, pixel art…, with a free Pixabay key you paste once) or **nature and space** videos under free licenses from [Wikimedia Commons](https://commons.wikimedia.org) (space, auroras, sea, storms, snow…), by theme or by search, in Full HD or 4K, and download them with a progress bar into `Videos/Wallpapers`. One click sets a video as your wallpaper (with [mpvpaper](https://github.com/GhostNaN/mpvpaper)): it loops without sound under the widgets, pauses when a fullscreen window covers it, and comes back at the next session
-- **Fastfetch logo**: under *Settings › Terminal*, pick the picture [fastfetch](https://github.com/fastfetch-cli/fastfetch) shows in your terminal from 500+ logos sorted by family (Arch, Debian and Ubuntu, Fedora, BSD…) or your own pictures, or take a whole category: each new terminal then shows another of its logos, in random order, until you have seen them all. For fish, bash and zsh; *Usual* removes it all
+- **Fastfetch logo**: under *Settings › Terminal*, pick the picture [fastfetch](https://github.com/fastfetch-cli/fastfetch) shows in your terminal from 500+ logos sorted by family (Arch, Debian and Ubuntu, Fedora, BSD…), your own pictures or **anime characters** from [AniList](https://anilist.co) (most liked, or searched by name or by anime, added in one click or all at once, with their background removed on your computer), or take a whole category: each new terminal then shows another of its logos, in random order, until you have seen them all. For fish, bash and zsh; *Usual* removes it all
 - **Theme gallery** previewed on *your* wallpaper, and one-file `.tokimy` themes to share
 - **Plays well with what you have**: edit or hide the Quickshell widgets already on your desktop
 - **App menu entry and in-app updates**: no terminal needed after installing
@@ -186,7 +186,7 @@ A theme only holds settings, never code. Your city, wallpaper, images, commands,
 | Upcoming anime | Your searches and followed titles, to AniList |
 | Lyrics | Nothing until you turn them on, then the title, artist, album and length of what is playing, to LRCLIB. Nothing if you have your own `.lrc` file |
 | Gallery and updates | Downloaded from GitHub. Sharing a theme sends its content, texts included |
-| Fastfetch logo | Nothing. Tokimy adds a small file to your shell (`~/.config/fish/conf.d/tokimy-fastfetch.fish`, or a block in `.bashrc` or `.zshrc`), removed with *Usual* |
+| Fastfetch logo | Nothing, except for anime characters: your search and the page number, to AniList, without an account; portraits come from its image server, and characters from adult anime are not shown. Tokimy adds a small file to your shell (`~/.config/fish/conf.d/tokimy-fastfetch.fish`, or a block in `.bashrc` or `.zshrc`), removed with *Usual* |
 | Depth effect, colors | Nothing: they are computed on your computer |
 
 ## Troubleshooting
