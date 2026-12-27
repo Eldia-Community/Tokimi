@@ -15,7 +15,7 @@ Singleton {
     // Chaque image du visualiseur redessine toute la fenêtre de Tokimy (flous des widgets verre compris) :
     // on ne l'anime que si un bureau se voit, ou dans l'éditeur.
     readonly property bool voulu: Tokimy.charge && Tokimy.present("visualiseur") && (Tokimy.lecteur?.isPlaying ?? false)
-        && (Tokimy.bureauVisible || Tokimy.edition)
+        && Tokimy.animer
     property string derniere: "" // dernière image reçue de cava
     // Dans l'éditeur sans musique : une forme fixe, pour voir ce qu'on place
     readonly property var exemple: Array.from({ length: nombre }, (_, i) =>

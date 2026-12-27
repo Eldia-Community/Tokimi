@@ -158,6 +158,9 @@ Item {
             property vector2d lumiere: Qt.vector2d(-0.45, -0.9)
             property real eclat: h.eclat
             fragmentShader: Qt.resolvedUrl("shaders/verre-liquide.frag.qsb")
+            // Gardé en mémoire : le verre n'est recalculé que quand l'heure ou le reflet change,
+            // pas à chaque image redessinée ailleurs sur le bureau (paroles, visualiseur…)
+            layer.enabled: true
         }
     }
 }

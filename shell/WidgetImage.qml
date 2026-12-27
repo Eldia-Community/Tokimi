@@ -28,5 +28,6 @@ Item {
         visible: w.animee
         source: w.animee ? w.adresse : ""
         asynchronous: true
+        playing: visible && Tokimy.animer
     }
 }

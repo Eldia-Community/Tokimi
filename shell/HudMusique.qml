@@ -197,7 +197,7 @@ Item {
                 width: 74 * w.u
                 height: 58 * w.u
                 source: CaelestiaHud.etat.gif_musique ? `file://${CaelestiaHud.etat.gif_musique}` : ""
-                playing: visible
+                playing: visible && Tokimy.animer
                 speed: 0.4 // Caelestia suit le tempo (bpm / 300) : environ 120 bpm ici
                 asynchronous: true
                 fillMode: Image.PreserveAspectFit
@@ -213,7 +213,7 @@ Item {
         width: 140 * w.u
         height: 108 * w.u
         source: w.mascottes.length ? `file://${w.mascottes[w.mascotte % w.mascottes.length]}` : ""
-        playing: visible && w.joue
+        playing: visible && w.joue && Tokimy.animer
         asynchronous: true
         fillMode: Image.PreserveAspectFit
         horizontalAlignment: Image.AlignRight

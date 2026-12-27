@@ -318,6 +318,9 @@ Singleton {
     // Quand aucun bureau ne se voit, rien ne sert d'animer : le visualiseur se met en pause.
     property var ecransCouverts: ({})
     readonly property bool bureauVisible: Quickshell.screens.some(e => !ecransCouverts[e.name])
+    // Ce qui bouge sans arrêt (images animées, minuterie, sondes) s'arrête quand des fenêtres cachent
+    // tout le bureau : sinon Tokimy redessine son écran entier pour rien, des dizaines de fois par seconde
+    readonly property bool animer: bureauVisible || edition
     function couvrir(ecran: string, couvert: bool): void {
         if (!!ecransCouverts[ecran] === couvert)
             return;
@@ -1168,7 +1171,7 @@ Singleton {
     property real precedentT: 0
 
     Process {
-        running: (r.present("systeme") || r.present("hud-systeme")) && (r.bureauVisible || r.edition)
+        running: (r.present("systeme") || r.present("hud-systeme")) && r.animer
         command: ["bash", `${r.scripts}/systeme.sh`]
         stdout: SplitParser {
             onRead: l => {
@@ -1211,7 +1214,7 @@ Singleton {
     // Chaque relecture redessine toute la fenêtre : rien ne sert de la faire derrière une fenêtre
     Timer {
         interval: r.paroles.length ? 200 : 1000
-        running: (r.lecteur?.isPlaying ?? false) && r.typesMusique.some(t => r.present(t)) && (r.bureauVisible || r.edition)
+        running: (r.lecteur?.isPlaying ?? false) && r.typesMusique.some(t => r.present(t)) && r.animer
         repeat: true
         triggeredOnStart: true
         onTriggered: r.lecteur.positionChanged()

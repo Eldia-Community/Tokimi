@@ -196,7 +196,7 @@ ShellRoot {
                     source: win.fondDessine && Tokimy.fond && Tokimy.fondAnime && !Tokimy.fondVideo ? `file://${Tokimy.fond}` : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    playing: visible
+                    playing: visible && Tokimy.animer
                 }
                 // Une vidéo : son image fixe, puis la vidéo elle-même par-dessus si Qt Multimedia est là
                 Image {
