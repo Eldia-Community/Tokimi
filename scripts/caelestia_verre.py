@@ -5,6 +5,7 @@ caelestia_verre.py etat             -> {"caelestia", "prisEnCharge", "installe",
 caelestia_verre.py activer [image]  -> installe si besoin, puis allume le verre ; image : ce qui est derrière
                                        le cadre quand ce n'est pas le fond d'écran de Caelestia (l'image fixe
                                        d'un fond animé, par exemple)
+caelestia_verre.py image [image]    -> change seulement cette image, si le verre est allumé
 caelestia_verre.py desactiver       -> éteint le verre : Caelestia reprend son apparence
 caelestia_verre.py retirer          -> remet Caelestia comme avant (ContentWindow.qml restauré, fichiers retirés)
 
@@ -12,13 +13,19 @@ L'installation copie VerreCadre.qml et son shader (dossier caelestia/ de Tokimy)
 de Caelestia, et ajoute à ContentWindow.qml de quoi remplir son cadre de verre quand le fichier
 ~/.local/state/caelestia/verre-liquide le demande. Une copie de ContentWindow.qml est gardée à côté
 (ContentWindow.qml.avant-tokimy). Caelestia ne relit pas ses fichiers tout seul (watchFiles: false) :
-après une installation ou un retrait, s'il tourne, il est relancé (une seconde sans barre). Allumer ou
-éteindre le verre ensuite ne demande que le fichier verre-liquide, que Caelestia surveille.
+après une installation ou un retrait, s'il tourne, il est relancé (quelques secondes sans barre). S'il ne
+repart pas avec le verre, ou si son journal dit qu'il n'a pas pu le charger, son fichier d'origine est
+remis et il est relancé. Allumer ou éteindre le verre ensuite ne demande que le fichier verre-liquide,
+que Caelestia surveille.
+
+Chaque commande affiche l'état, plus « erreur » ("caelestia", "version", "sauvegarde", "chargement" ou
+"relance") et « redemarre ».
 """
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -35,6 +42,8 @@ DRAPEAU = ETAT / "caelestia" / "verre-liquide"
 SOURCES = Path(__file__).resolve().parent.parent / "caelestia"
 FICHIERS = ["VerreCadre.qml", "verre-cadre.frag", "verre-cadre.frag.qsb"]
 MARQUE = "verre liquide (Tokimy)"
+# Lancé depuis Tokimy, qs hériterait de ses variables QS_* et viserait Tokimy au lieu de Caelestia
+ENV = {k: v for k, v in os.environ.items() if not k.startswith("QS_")}
 
 # Après « property color surfaceColour » : l'état du verre, lu dans le fichier écrit par Tokimy
 PROPRIETES = """\
@@ -156,25 +165,110 @@ def etat():
     }
 
 
-def caelestia_en_marche():
+def qs(*args):
+    """Ce qu'affiche « qs args » (sans les variables de Tokimy) ; "" s'il ne répond pas."""
     try:
-        r = subprocess.run(["qs", "list", "-c", "caelestia"], capture_output=True, text=True, timeout=10)
+        return subprocess.run(["qs", *args], env=ENV, capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return r.stdout.startswith("Instance")
+        return ""
+
+
+def instances():
+    """Les PID des Caelestia en marche."""
+    try:
+        return [int(i["pid"]) for i in json.loads(qs("list", "-c", "caelestia", "-j"))]
+    except (ValueError, TypeError, KeyError):
+        return []  # « No running instances… » n'est pas du JSON
+
+
+def attendre(condition, delai):
+    """Vrai dès que condition() l'est, faux au bout de « delai » secondes."""
+    fin = time.monotonic() + delai
+    while not condition():
+        if time.monotonic() > fin:
+            return False
+        time.sleep(0.2)
+    return True
+
+
+def arreter():
+    """Arrête Caelestia et attend qu'il soit fermé. Il y met un moment : relancé trop tôt, il se croirait
+    encore en marche (-n) et ne repartirait pas, et la barre ne reviendrait pas."""
+    for pid in instances():
+        qs("kill", "--pid", str(pid))
+    if attendre(lambda: not instances(), 5):
+        return
+    for pid in instances():  # bloqué : on force, comme « caelestia shell -r »
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    attendre(lambda: not instances(), 2)
+
+
+def lancer_caelestia(par_hyprland):
+    """Démarre Caelestia. Par Hyprland quand c'est possible : il reprend alors l'environnement de la session,
+    comme au démarrage de l'ordinateur, et pas celui de Tokimy."""
+    commande = "caelestia shell -d" if shutil.which("caelestia") else "qs -c caelestia -n -d"
+    if par_hyprland and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("hyprctl"):
+        for essai in (["hyprctl", "eval", f"hl.dispatch(hl.dsp.exec_cmd({json.dumps(commande)}))"],  # config en Lua
+                      ["hyprctl", "dispatch", "exec", commande]):  # config hyprlang
+            try:
+                r = subprocess.run(essai, env=ENV, capture_output=True, text=True, timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if r.returncode == 0 and r.stdout.strip() == "ok":
+                return
+    subprocess.Popen(commande.split(), env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def demarrer():
+    """Démarre Caelestia s'il ne tourne pas (par Hyprland, sinon directement) ; vrai s'il tourne ensuite."""
+    for par_hyprland in (True, False):
+        if instances():
+            return True
+        lancer_caelestia(par_hyprland)
+        if attendre(lambda: bool(instances()), 10):
+            return True
+    return False
 
 
 def redemarrer():
-    """Relance Caelestia pour qu'il lise ses fichiers modifiés ; rien s'il ne tourne pas."""
-    if not caelestia_en_marche():
+    """Relance Caelestia pour qu'il relise ses fichiers ; vrai s'il est reparti."""
+    arreter()
+    return demarrer()
+
+
+def verre_charge():
+    """Faux si le Caelestia qui vient de démarrer n'a pas pu charger le verre, d'après son journal."""
+    journal = ""
+
+    def lu():
+        nonlocal journal
+        pids = instances()
+        journal = qs("log", "--pid", str(pids[0])) if pids else ""
+        return "Configuration Loaded" in journal or "Failed to load configuration" in journal
+
+    if not attendre(lu, 20):
+        return bool(instances())  # journal illisible : on s'en tient à « il tourne »
+    if "Configuration Loaded" in journal:
+        time.sleep(3)  # le cadre et son effet se créent juste après
+        lu()
+    if "Failed to load configuration" in journal:
         return False
-    env = {k: v for k, v in os.environ.items() if not k.startswith("QS_")}
-    subprocess.run(["qs", "kill", "-c", "caelestia"], env=env, capture_output=True, timeout=10)
-    time.sleep(0.3)
-    commande = ["caelestia", "shell", "-d"] if shutil.which("caelestia") else ["qs", "-c", "caelestia", "-n", "-d"]
-    subprocess.Popen(commande, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
-    return True
+    return not any(nom in journal for nom in ["ContentWindow.qml", "VerreCadre.qml", "verre-cadre.frag"])
+
+
+def relancer(commande):
+    """Relance Caelestia après « commande » (activer ou retirer) ; renvoie (redemarre, erreur)."""
+    if commande != "activer":
+        return (True, "") if redemarrer() else (False, "relance")
+    if redemarrer() and verre_charge():
+        return True, ""
+    # le verre empêche Caelestia de repartir : son fichier d'origine est remis, et Caelestia relancé
+    retirer()
+    return (True, "chargement") if redemarrer() else (False, "relance")
 
 
 def installer():
@@ -224,11 +318,23 @@ change = False
 
 def main():
     commande = sys.argv[1] if len(sys.argv) > 1 else "etat"
+    image = sys.argv[2] if len(sys.argv) > 2 else ""
+    if commande == "_relancer":  # usage interne, voir plus bas
+        redemarre, erreur = relancer(sys.argv[2])
+        try:
+            print(json.dumps({"redemarre": redemarre, "erreur": erreur}))
+        except BrokenPipeError:
+            pass  # Tokimy s'est fermé entre-temps : Caelestia est relancé quand même
+        return
     erreur = ""
     if commande == "activer":
         erreur = installer()
         if not erreur:
-            ecrire_drapeau(True, sys.argv[2] if len(sys.argv) > 2 else "")
+            ecrire_drapeau(True, image)
+    elif commande == "image":
+        # Caelestia suit le fichier : rien à installer ni à relancer
+        if etat()["actif"]:
+            ecrire_drapeau(True, image)
     elif commande == "desactiver":
         if etat()["installe"]:
             ecrire_drapeau(False)
@@ -237,8 +343,19 @@ def main():
     elif commande != "etat":
         print(__doc__, file=sys.stderr)
         sys.exit(2)
-    # le verre est lu au démarrage de Caelestia : après l'installation (drapeau déjà écrit) ou le retrait
-    redemarre = change and redemarrer()
+    # Caelestia lit ses fichiers au démarrage : relancé, s'il tourne, après l'installation (drapeau déjà
+    # écrit) ou le retrait. La relance se fait dans un processus à part : si Tokimy se ferme ou se recharge
+    # pendant ce temps, elle va quand même au bout, au lieu de laisser Caelestia arrêté.
+    redemarre = False
+    if change and instances():
+        p = subprocess.run([sys.executable, __file__, "_relancer", commande], capture_output=True, text=True,
+                           start_new_session=True)
+        try:
+            r = json.loads(p.stdout)
+        except ValueError:
+            r = {"erreur": "relance"}
+        redemarre = r.get("redemarre") is True
+        erreur = r.get("erreur") or erreur
     print(json.dumps(dict(etat(), erreur=erreur, redemarre=redemarre)))
 
 

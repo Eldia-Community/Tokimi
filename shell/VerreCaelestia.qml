@@ -17,11 +17,12 @@ Singleton {
     property bool installe: false
     property bool actif: false
     property bool enCours: false
-    property string erreur: ""         // "", "caelestia", "version" ou "sauvegarde"
+    property string erreur: ""         // "", "caelestia", "version", "sauvegarde", "chargement" ou "relance"
 
     // Derrière le cadre : le fond d'écran de Caelestia, sauf pendant un fond animé de Tokimy (son image fixe)
     readonly property string image: Tokimy.fondVideo ? Tokimy.fondFixe : ""
-    onImageChanged: if (actif) lancer(["activer", image])
+    // seulement l'image, dans le fichier que suit Caelestia : rien n'est installé ni relancé
+    onImageChanged: if (actif) lancer(["image", image])
 
     Component.onCompleted: lire()
 
@@ -59,7 +60,7 @@ Singleton {
                 c.lu = true;
                 // fond animé lancé ou arrêté pendant que Tokimy était fermé : l'image derrière le verre suit
                 if (c.actif && (v.image ?? "") !== c.image)
-                    c.lancer(["activer", c.image]);
+                    c.lancer(["image", c.image]);
             }
         }
         onExited: {
