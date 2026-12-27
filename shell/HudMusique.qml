@@ -144,11 +144,10 @@ Item {
                     radius: height / 2
                     color: Qt.rgba(encre.texte.r, encre.texte.g, encre.texte.b, 0.18)
                     Rectangle {
-                        width: parent.width * Tokimy.progression
+                        width: Math.round(parent.width * Tokimy.progression) // au pixel près : pas de rendu pour rien
                         height: parent.height
                         radius: parent.radius
                         color: jauge.encre.teinte
-                        Behavior on width { NumberAnimation { duration: 250 } }
                     }
                 }
                 Item { width: 1; height: 4 * w.u }

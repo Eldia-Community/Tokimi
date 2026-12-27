@@ -1168,7 +1168,7 @@ Singleton {
     property real precedentT: 0
 
     Process {
-        running: r.present("systeme") || r.present("hud-systeme")
+        running: (r.present("systeme") || r.present("hud-systeme")) && (r.bureauVisible || r.edition)
         command: ["bash", `${r.scripts}/systeme.sh`]
         stdout: SplitParser {
             onRead: l => {
@@ -1208,10 +1208,12 @@ Singleton {
     }
     onLecteurChanged: if (lecteur?.isPlaying) dernierActif = lecteur
     readonly property real progression: lecteur && lecteur.length > 0 ? Math.min(1, lecteur.position / lecteur.length) : 0
+    // Chaque relecture redessine toute la fenêtre : rien ne sert de la faire derrière une fenêtre
     Timer {
         interval: r.paroles.length ? 200 : 1000
-        running: (r.lecteur?.isPlaying ?? false) && r.typesMusique.some(t => r.present(t))
+        running: (r.lecteur?.isPlaying ?? false) && r.typesMusique.some(t => r.present(t)) && (r.bureauVisible || r.edition)
         repeat: true
+        triggeredOnStart: true
         onTriggered: r.lecteur.positionChanged()
     }
 
