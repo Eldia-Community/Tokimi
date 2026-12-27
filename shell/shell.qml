@@ -6,10 +6,70 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Io
 
 ShellRoot {
+    id: racine
+
     // Démarre la vérification des mises à jour (voir Installation.qml)
     readonly property bool majAuto: Installation.automatique
+
+    // Une autre surface s'est posée sur la couche de Tokimy, au-dessus de lui, sur ces écrans
+    signal repasserDevant(ecrans: var)
+
+    // Le fond d'écran de Caelestia vit sur la même couche que Tokimy (Bottom), et sur une couche
+    // la surface arrivée la dernière passe devant. Au démarrage de la session, ce fond arrive
+    // souvent juste après Tokimy et le cache entièrement. À chaque nouvelle surface, on relit
+    // l'ordre de la couche (hyprctl layers) : si une autre surface est au-dessus de Tokimy, la
+    // fenêtre de cet écran se retire un instant et revient, donc devant.
+    Connections {
+        target: Hyprland
+        function onRawEvent(e: HyprlandEvent): void {
+            if (e.name === "openlayer" && e.data !== "tokimy")
+                ordreCouches.verifier();
+        }
+    }
+    Process {
+        id: ordreCouches
+        property bool encore: false
+        command: ["hyprctl", "layers", "-j"]
+        function verifier(): void {
+            if (running)
+                encore = true;
+            else
+                running = true;
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let couches = null;
+                try { couches = JSON.parse(text); } catch (e) {}
+                const ecrans = racine.ecransDessous(couches);
+                if (ecrans.length)
+                    racine.repasserDevant(ecrans);
+            }
+        }
+        onExited: if (encore) { encore = false; running = true; }
+    }
+    // Filet de sécurité : une vérification peu après le lancement, puis une plus tard
+    Timer {
+        interval: 3000
+        running: true
+        repeat: true
+        property int fois: 0
+        onTriggered: { ordreCouches.verifier(); if (++fois >= 2) stop(); else interval = 12000; }
+    }
+    // Écrans où une autre surface (assez grande pour cacher quelque chose) est au-dessus de Tokimy,
+    // sur la couche Bottom (niveau 1). Dans une couche, Hyprland dessine dans l'ordre de la liste.
+    function ecransDessous(couches: var): var {
+        const ecrans = [];
+        for (const nom in couches ?? {}) {
+            const liste = couches[nom]?.levels?.["1"] ?? [];
+            const i = liste.findIndex(s => s.namespace === "tokimy");
+            if (i >= 0 && liste.slice(i + 1).some(s => s.namespace !== "tokimy" && s.w > 1 && s.h > 1))
+                ecrans.push(nom);
+        }
+        return ecrans;
+    }
 
     Variants {
         model: Quickshell.screens
@@ -37,6 +97,20 @@ ShellRoot {
                 if (item) h[id] = item; else delete h[id];
                 hotes = h;
             }
+
+            // Repasser devant une surface posée après nous : se retirer, puis revenir (voir plus haut)
+            property bool retiree: false
+            visible: !retiree
+            Connections {
+                target: racine
+                function onRepasserDevant(ecrans: var): void {
+                    if (!win.edition && ecrans.includes(win.modelData.name)) {
+                        win.retiree = true;
+                        retour.restart();
+                    }
+                }
+            }
+            Timer { id: retour; interval: 80; onTriggered: win.retiree = false }
 
             screen: modelData
             color: "transparent"
