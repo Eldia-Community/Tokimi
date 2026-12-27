@@ -63,7 +63,7 @@ Column {
             width: 64 * w.u
             height: width
             source: w.gif ? `file://${w.gif}` : ""
-            playing: visible
+            playing: visible && Tokimy.animer
             asynchronous: true
             speed: CaelestiaHud.etat.gif_vitesse ?? 0.7
             fillMode: Image.PreserveAspectFit
