@@ -1,6 +1,10 @@
 #version 440
-// Verre liquide, dans l'esprit d'iOS 26 et de macOS Tahoe : des chiffres en verre épais qui
-// courbent le fond d'écran à leurs bords, avec un peu d'irisation et des reflets de lumière.
+// Verre liquide, dans l'esprit d'iOS 26 et de macOS Tahoe : des chiffres en verre épais aux bords
+// arrondis, qui courbent le fond d'écran près de leurs bords et accrochent la lumière.
+//
+// La hauteur du verre vient de la forme floutée des chiffres : plate au cœur, elle descend en
+// quart de cercle jusqu'au bord. Sa pente donne la normale, d'où la réfraction, le reflet de
+// Fresnel sur le pourtour et le reflet de la lumière.
 //
 // Recompiler après une modification (qt6-shadertools) :
 //   /usr/lib/qt6/bin/qsb --glsl "100 es,120,150" --hlsl 50 --msl 12 -o verre-liquide.frag.qsb verre-liquide.frag
@@ -12,18 +16,25 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 pas;          // taille d'un pixel, en coordonnées de texture
-    float pente;       // rayon du relief, en pixels : règle l'arrondi des bords
+    float pente;       // largeur du bord arrondi, en pixels
     float refraction;  // déviation maximale au bord, en pixels
     float avecFond;    // 1 : le fond d'écran est derrière ; 0 : fond animé, verre seul
     vec4 teinteVerre;  // couleur du verre (blanc par défaut)
     vec2 lumiere;      // d'où vient la lumière (y vers le bas)
+    float eclat;       // 0 à 1 : passage de lumière quand les chiffres changent
 };
 
 layout(binding = 1) uniform sampler2D fond;    // le fond d'écran derrière les chiffres, un peu flouté
-layout(binding = 2) uniform sampler2D relief;  // la forme des chiffres, floutée : la hauteur du verre
+layout(binding = 2) uniform sampler2D relief;  // la forme des chiffres, floutée
 layout(binding = 3) uniform sampler2D forme;   // la forme nette des chiffres
 
-float hauteur(vec2 uv) { return texture(relief, uv).a; }
+// Hauteur du verre, de 0 au bord à 1 au cœur : un quart de cercle, pour un bord bien rond.
+// Au bord net des chiffres, la forme floutée vaut à peu près 0,5.
+float hauteur(vec2 uv) {
+    float t = clamp((texture(relief, uv).a - 0.4) / 0.6, 0.0, 1.0);
+    float r = 1.0 - t;
+    return sqrt(max(1.0 - r * r, 0.0));
+}
 
 void main() {
     vec2 uv = qt_TexCoord0;
@@ -33,35 +44,48 @@ void main() {
         return;
     }
 
-    // Pente du verre : la hauteur monte vers l'intérieur des chiffres
-    vec2 d = pas * 2.0;
-    vec2 g = vec2(hauteur(uv + vec2(d.x, 0.0)) - hauteur(uv - vec2(d.x, 0.0)),
-                  hauteur(uv + vec2(0.0, d.y)) - hauteur(uv - vec2(0.0, d.y))) / 4.0;
-    vec2 inclinaison = -g * pente;              // vers l'extérieur, plus forte près des bords
-    float bord = clamp(length(inclinaison) * 1.6, 0.0, 1.0);
+    // Pente : différences centrées sur trois lignes (Sobel), plus douces qu'un seul écart
+    vec2 dx = vec2(pas.x * 1.5, 0.0);
+    vec2 dy = vec2(0.0, pas.y * 1.5);
+    float hg = hauteur(uv - dx), hd = hauteur(uv + dx);
+    float hh = hauteur(uv - dy), hb = hauteur(uv + dy);
+    float hgh = hauteur(uv - dx - dy), hdh = hauteur(uv + dx - dy);
+    float hgb = hauteur(uv - dx + dy), hdb = hauteur(uv + dx + dy);
+    vec2 g = vec2((hd - hg) * 2.0 + (hdh - hgh) + (hdb - hgb),
+                  (hb - hh) * 2.0 + (hgb - hgh) + (hdb - hdh)) / (8.0 * 1.5); // par pixel
+    vec2 s = -g * pente;                        // tourné vers l'extérieur, fort près du bord
+    vec3 n = normalize(vec3(s, 1.0));
     float h = hauteur(uv);
+    float bord = 1.0 - n.z;                     // 0 sur le plat, vers 1 sur le bord
 
-    // Réfraction : près des bords, on voit le fond venu d'à côté, chaque couleur un peu décalée
-    vec2 dev = inclinaison * refraction * pas;
-    vec3 vu = vec3(texture(fond, uv + dev * 1.0).r,
-                   texture(fond, uv + dev * 1.12).g,
-                   texture(fond, uv + dev * 1.26).b);
+    // Réfraction : près du bord, le fond venu d'à côté est ramené dans le verre,
+    // avec une irisation légère (chaque couleur un peu plus déviée que la précédente)
+    vec2 dev = n.xy * refraction * pas;
+    vec3 vu = vec3(texture(fond, uv + dev).r,
+                   texture(fond, uv + dev * 1.04).g,
+                   texture(fond, uv + dev * 1.08).b);
 
-    vec3 base = mix(teinteVerre.rgb * 0.62, vu, avecFond);
-    // un verre épais éclaircit et blanchit légèrement ce qu'il y a derrière
-    vec3 c = mix(base, teinteVerre.rgb, 0.17 + 0.1 * bord) * 1.05 + 0.04;
+    vec3 verre = teinteVerre.rgb;
+    vec3 base = mix(verre * 0.62, vu, avecFond);
+    // le verre épais éclaircit un peu le fond, davantage sur le pourtour (Fresnel)
+    float fresnel = pow(bord, 1.6);
+    vec3 c = mix(base, verre, 0.22 + 0.4 * fresnel) * 1.04 + 0.03;
 
-    // Lumière : un reflet franc sur les bords tournés vers elle, un plus doux en face (reflet interne)
-    vec2 L = normalize(lumiere);
-    float face = dot(inclinaison, L) * 1.7;
-    float reflet = pow(clamp(face, 0.0, 1.0), 2.4);
-    float interne = pow(clamp(-face, 0.0, 1.0), 2.6) * 0.3;
-    // liseré : la frontière même du verre accroche la lumière
-    float lisere = smoothstep(0.62, 0.5, h);
-    c += teinteVerre.rgb * (reflet * 0.55 + interne + lisere * 0.3);
+    // Lumière : reflet doux sur le côté tourné vers elle, et un plus faible en face (reflet interne)
+    vec3 L = normalize(vec3(lumiere, 0.75));
+    vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+    float reflet = pow(max(dot(n, H), 0.0), 36.0) * smoothstep(0.02, 0.25, bord);
+    vec2 cote = length(n.xy) > 0.0001 ? normalize(n.xy) : vec2(0.0);
+    float face = dot(cote, normalize(lumiere));
+    float interne = pow(max(-face, 0.0), 2.0) * fresnel * 0.35;
+    // liseré : la frontière même du verre, un trait de lumière fin aux deux bouts du reflet
+    float lisere = (1.0 - smoothstep(0.0, 0.2, h)) * (0.45 + 0.55 * abs(face));
+    // passage de lumière quand l'heure change : une bande claire qui traverse les chiffres
+    float bande = eclat > 0.0 ? exp(-pow((uv.x - uv.y * 0.35 - (eclat * 1.6 - 0.3)) * 7.0, 2.0)) * sin(eclat * 3.14159) : 0.0;
+    c += verre * (reflet * 0.9 + interne + lisere * 0.5 + bande * 0.22 * (0.4 + h));
 
     // Sans fond d'écran à travers, le verre reste translucide et vit de ses reflets
-    float opacite = mix(0.42, 1.0, avecFond);
-    float alpha = a * clamp(opacite + reflet + lisere * 0.5, 0.0, 1.0);
+    float opacite = mix(0.4, 1.0, avecFond);
+    float alpha = a * clamp(opacite + fresnel * 0.5 + reflet + lisere * 0.5, 0.0, 1.0);
     fragColor = vec4(min(c, vec3(1.0)) * alpha, alpha) * qt_Opacity;
 }
