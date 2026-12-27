@@ -12,7 +12,11 @@ Singleton {
     readonly property int nombre: 48 // « bars » dans scripts/visualiseur.conf
     property var niveaux: Array(nombre).fill(0) // 0 à 1, des graves aux aigus
     property bool manque: false // cava n'est pas installé
+    // Chaque image du visualiseur redessine toute la fenêtre de Tokimy (flous des widgets verre compris) :
+    // on ne l'anime que si un bureau se voit, ou dans l'éditeur.
     readonly property bool voulu: Tokimy.charge && Tokimy.present("visualiseur") && (Tokimy.lecteur?.isPlaying ?? false)
+        && (Tokimy.bureauVisible || Tokimy.edition)
+    property string derniere: "" // dernière image reçue de cava
     // Dans l'éditeur sans musique : une forme fixe, pour voir ce qu'on place
     readonly property var exemple: Array.from({ length: nombre }, (_, i) =>
         (0.3 + 0.7 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21 + 0.4))) * (1 - 0.55 * i / nombre))
@@ -33,6 +37,9 @@ Singleton {
         command: ["sh", "-c", 'exec cava -p "$1"', "sh", `${Quickshell.shellDir}/../scripts/visualiseur.conf`]
         stdout: SplitParser {
             onRead: ligne => {
+                if (ligne === a.derniere)
+                    return; // silence ou son figé : rien à redessiner
+                a.derniere = ligne;
                 const v = ligne.split(";", a.nombre);
                 if (v.length === a.nombre)
                     a.niveaux = v.map(n => Math.min(1, Number(n) / 1000 || 0));
